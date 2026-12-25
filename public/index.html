@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="ledger-acid" data-grid="1" data-density="comfortable">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Business Ledger — Offline Workspace</title>
+  <link rel="stylesheet" href="css/themes.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Subtle window header strip (functional chrome) -->
+    <div class="window-bar">
+      <div class="window-bar-left">
+        <span class="win-badge" id="shop-badge">ASHBORN RETAIL</span>
+        <span class="win-meta" id="db-pill" title="Database connection status">
+          <span class="status-dot"></span>
+          <span id="db-pill-text">SQLITE CONNECTING…</span>
+        </span>
+      </div>
+      <div class="window-bar-center" id="window-url-label">offline://business-ledger/workspace</div>
+      <div class="window-bar-right">
+        <button class="win-ctrl" id="btn-toggle-sidebar" title="Toggle sidebar" aria-label="Toggle sidebar">−</button>
+        <button class="win-ctrl" id="btn-fullscreen" title="Toggle fullscreen" aria-label="Toggle fullscreen">□</button>
+        <button class="win-ctrl" id="btn-quick-print" title="Print current view" aria-label="Print">⎙</button>
+      </div>
+    </div>
+
+    <!-- Main Top Header Bar (matches reference wireframe: File | Moving News | Undo/Redo | Login/Account) -->
+    <header class="top-bar">
+      <div class="file-menu-wrap">
+        <button class="top-btn file-btn" id="btn-file-menu" aria-haspopup="true" aria-expanded="false">
+          <span class="icon-slot" id="icon-file"></span>
+          <span>FILE</span>
+        </button>
+        <div class="dropdown-menu file-dropdown" id="file-dropdown" hidden>
+          <div class="menu-section-label">QUICK ACTIONS</div>
+          <button class="menu-item" data-file-action="quick-sale"><span>+ Record New Sale</span><kbd>Alt+S</kbd></button>
+          <button class="menu-item" data-file-action="quick-product"><span>+ Add New Product</span><kbd>Alt+P</kbd></button>
+          <button class="menu-item" data-file-action="edit-news"><span>✎ Post News / Reminder</span></button>
+          <div class="menu-sep"></div>
+          <div class="menu-section-label">DATABASE & BACKUP</div>
+          <button class="menu-item" data-file-action="backup-db"><span>Save SQLite Backup Copy</span></button>
+          <button class="menu-item" data-file-action="export-sales-csv"><span>Export Sales CSV</span></button>
+          <button class="menu-item" data-file-action="export-products-csv"><span>Export Products CSV</span></button>
+          <button class="menu-item" data-file-action="export-json"><span>Export Full JSON Backup</span></button>
+          <button class="menu-item" data-file-action="import-json"><span>Import JSON Backup…</span></button>
+          <div class="menu-sep"></div>
+          <div class="menu-section-label">WORKSPACE</div>
+          <button class="menu-item" data-file-action="print"><span>Print Current Tab</span><kbd>Ctrl+P</kbd></button>
+          <button class="menu-item" data-file-action="reset-demo"><span>Reload Demo Data…</span></button>
+          <button class="menu-item danger" data-file-action="reset-empty"><span>Clear All Data…</span></button>
+        </div>
+      </div>
+
+      <div class="ticker-bar" id="ticker-bar" title="Hover to pause · Click to customize ticker message">
+        <span class="ticker-tag" id="ticker-tag">NEWS</span>
+        <div class="ticker-viewport">
+          <div class="ticker-track" id="ticker-track">
+            <span class="ticker-text">Loading latest business updates and reminders…</span>
+          </div>
+        </div>
+        <button class="ticker-edit-btn" id="btn-ticker-edit" title="Edit news / custom note">✎</button>
+      </div>
+
+      <div class="top-actions">
+        <div class="undo-redo-group" role="group" aria-label="Undo and Redo">
+          <button class="top-btn icon-only-btn" id="btn-undo" disabled title="Undo (Ctrl+Z)">
+            <span class="icon-slot" id="icon-undo"></span>
+            <span class="btn-label-sm">UNDO</span>
+          </button>
+          <button class="top-btn icon-only-btn" id="btn-redo" disabled title="Redo (Ctrl+Y)">
+            <span class="icon-slot" id="icon-redo"></span>
+            <span class="btn-label-sm">REDO</span>
+          </button>
+        </div>
+
+        <button class="top-btn account-btn" id="btn-account" title="Account Login / Sign Up">
+          <span class="account-text" id="account-label">LOGIN / SIGN UP</span>
+          <span class="account-avatar" id="account-avatar">?</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Body: Left Sidebar + Right Content Area -->
+    <div class="workspace-body">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+          <span class="micro-label">NAVIGATION · 8 TABS</span>
+        </div>
+        <nav class="tab-nav" id="tab-nav" aria-label="Main Tabs">
+          <button class="tab-btn active" data-tab="homepage">
+            <span class="tab-node"></span>
+            <span class="tab-icon" data-icon="home"></span>
+            <span class="tab-label-wrap">
+              <span class="tab-title">Homepage</span>
+              <span class="tab-sub" id="side-sub-home">Overview</span>
+            </span>
+          </button>
+          <button class="tab-btn" data-tab="sales">
+            <span class="tab-node"></span>
+            <span class="tab-icon" data-icon="sales"></span>
+            <span class="tab-label-wrap">
+              <span class="tab-title">Sales</span>
+              <span class="tab-sub" id="side-sub-sales">0 items</span>
+            </span>
+          </button>
+          <button class="tab-btn" data-tab="product">
+            <span class="tab-node"></span>
+            <span class="tab-icon" data-icon="product"></span>
+            <span class="tab-label-wrap">
+              <span class="tab-title">Product</span>
+              <span class="tab-sub" id="side-sub-product">0 SKUs</span>
+            </span>
+          </button>
+          <button class="tab-btn" data-tab="manage">
+            <span class="tab-node"></span>
+            <span class="tab-icon" data-icon="manage"></span>
+            <span class="tab-label-wrap">
+              <span class="tab-title">Manage</span>
+              <span class="tab-sub" id="side-sub-manage">Daily tally</span>
+            </span>
+          </button>
+          <button class="tab-btn" data-tab="calculator">
+            <span class="tab-node"></span>
+            <span class="tab-icon" data-icon="calc"></span>
+            <span class="tab-label-wrap">
+              <span class="tab-title">Calculator</span>
+              <span class="tab-sub">Quick math</span>
+            </span>
+          </button>
+          <button class="tab-btn" data-tab="history">
+            <span class="tab-node"></span>
+            <span class="tab-icon" data-icon="history"></span>
+            <span class="tab-label-wrap">
+              <span class="tab-title">History</span>
+              <span class="tab-sub">Ledger &amp; CSV</span>
+            </span>
+          </button>
+          <button class="tab-btn" data-tab="ai">
+            <span class="tab-node"></span>
+            <span class="tab-icon" data-icon="ai"></span>
+            <span class="tab-label-wrap">
+              <span class="tab-title">AI Chat</span>
+              <span class="tab-sub">Commands &amp; news</span>
+            </span>
+          </button>
+          <button class="tab-btn" data-tab="themes">
+            <span class="tab-node"></span>
+            <span class="tab-icon" data-icon="themes"></span>
+            <span class="tab-label-wrap">
+              <span class="tab-title">Themes</span>
+              <span class="tab-sub">Style &amp; prefs</span>
+            </span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="side-telemetry">
+            <div class="side-tel-row">
+              <span class="micro-label">TODAY PROFIT</span>
+              <span class="side-tel-val" id="side-profit">—</span>
+            </div>
+            <div class="side-tel-row">
+              <span class="micro-label">LOW STOCK</span>
+              <span class="side-tel-badge" id="side-low-stock">0</span>
+            </div>
+            <div class="side-save-row">
+              <span class="save-dot" id="save-dot"></span>
+              <span id="save-status">AUTO-SAVED</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-panel">
+        <!-- Context sub-bar inspired by the reference theme video -->
+        <div class="context-bar">
+          <div class="context-left">
+            <span class="context-crumb" id="context-crumb">WORKSPACE / HOMEPAGE</span>
+            <span class="context-sep">·</span>
+            <span class="context-hint" id="context-hint">Today's summary &amp; profit analytics</span>
+          </div>
+          <div class="context-right">
+            <div class="date-switcher" title="Active ledger date">
+              <button class="date-step" id="btn-date-prev" aria-label="Previous day">‹</button>
+              <input type="date" id="active-date-input" aria-label="Select date" />
+              <button class="date-step" id="btn-date-next" aria-label="Next day">›</button>
+              <button class="date-today-btn" id="btn-date-today">TODAY</button>
+            </div>
+            <div id="context-actions" class="context-actions"></div>
+          </div>
+        </div>
+
+        <!-- Scrollable View Canvas -->
+        <div class="view-canvas" id="view-canvas">
+          <div id="view-root" class="view-root"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Anchored Compact Popup Container (for Add Sale / Add Product / News quick edit) -->
+  <div class="popover-backdrop" id="popover-backdrop" hidden></div>
+  <div class="popover-card" id="popover-card" hidden role="dialog" aria-modal="true"></div>
+
+  <!-- Centered Modal (Auth / Confirm / Edit Sale / Settlement Slip) -->
+  <div class="modal-backdrop" id="modal-backdrop" hidden>
+    <div class="modal-dialog" id="modal-dialog" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <!-- Toast stack -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <!-- Hidden file inputs -->
+  <input type="file" id="hidden-import-input" accept=".json,application/json" hidden />
+
+  <script src="js/icons.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/views/homepage.js"></script>
+  <script src="js/views/sales.js"></script>
+  <script src="js/views/product.js"></script>
+  <script src="js/views/manage.js"></script>
+  <script src="js/views/calculator.js"></script>
+  <script src="js/views/history.js"></script>
+  <script src="js/views/ai.js"></script>
+  <script src="js/views/themes.js"></script>
+  <script src="js/app.js"></script>
+
+  <!-- Multi-Tenant Sign-In Gate (shown when logged out so private databases stay strictly isolated) -->
+  <div id="auth-gate" class="modal-backdrop" hidden style="z-index:260;backdrop-filter:blur(3px)"></div>
+</body>
+</html>
