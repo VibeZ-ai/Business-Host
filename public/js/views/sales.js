@@ -70,12 +70,12 @@
       <!-- KPI Strip for Sales Date -->
       <section class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
         <div class="kpi-card hero">
-          <span class="micro-label">NET GAIN (PROFIT)</span>
+          <span class="micro-label">PROFIT</span>
           <span class="kpi-value">${money(totGain, true)}</span>
           <span class="kpi-foot">${totSale > 0 ? Math.round(totGain / totSale * 100) : 0}% profit margin</span>
         </div>
         <div class="kpi-card">
-          <span class="micro-label">TOTAL ACTUAL SALE</span>
+          <span class="micro-label">TOTAL INCOME</span>
           <span class="kpi-value">${money(totSale)}</span>
           <span class="kpi-foot">${num(totQty)} units across ${filtered.length} row(s)</span>
         </div>

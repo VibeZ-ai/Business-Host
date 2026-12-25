@@ -73,7 +73,7 @@ static std::string simpleHash(const std::string& password, const std::string& sa
 
 static std::string generateToken() {
   static unsigned long long seq = 0;
-  unsigned long long t = static_cast<unsigned long long>(GetTickCount64());
+  unsigned long long t = static_cast<unsigned long long>(GetTickCount());
   unsigned long long p = static_cast<unsigned long long>(GetCurrentProcessId());
   char buf[80];
   snprintf(buf, sizeof(buf), "%016llx%016llx%016llx", t ^ (++seq * 2654435761ULL), p ^ (std::time(nullptr)), (seq * 11400714819323198485ULL));
