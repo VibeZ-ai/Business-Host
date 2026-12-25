@@ -8,7 +8,7 @@ echo   User Databases : data\users\ (strictly isolated per account)
 echo.
 if exist "%~dp0backend\cpp\ledger_server.exe" (
   echo Launching compiled C++ backend...
-  start "" 
+  start "" http://127.0.0.1:8080/
   "%~dp0backend\cpp\ledger_server.exe" --port 8080 --root "%~dp0"
   goto :end
 )
