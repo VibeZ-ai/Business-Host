@@ -14,11 +14,6 @@
     const isToday = state.date === state.today;
     const dayLabel = isToday ? "TODAY" : state.date;
 
-    contextActions.innerHTML = `
-      <button class="btn btn-sm" id="home-ai-btn">AI ASSISTANT</button>
-      <button class="btn btn-sm btn-accent" id="home-add-sale-btn">${Icons.get("plus")} ADD SALE</button>
-    `;
-
     const deltaMtd = Number(cmp.profit_delta_mtd || 0);
     const pctMtd = Number(cmp.profit_pct_mtd || 0);
     const deltaUp = deltaMtd >= 0;
@@ -55,25 +50,6 @@
             <button class="btn btn-accent" type="submit">ADD TO QUEUE</button>
           </form>
           <div class="news-list" style="max-height:130px">${newsRows}</div>
-        </div>
-      </section>
-
-      <!-- Minimal 3 KPI Cards (removed Bargain Discounts & Total Cost) -->
-      <section class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-        <div class="kpi-card">
-          <span class="micro-label">${esc(dayLabel)} · SALES</span>
-          <span class="kpi-value">${money(td.total_revenue)}</span>
-          <span class="kpi-foot">${num(td.total_qty)} units · ${num(td.distinct_products)} product(s)</span>
-        </div>
-        <div class="kpi-card hero">
-          <span class="micro-label">${esc(dayLabel)} · PROFIT</span>
-          <span class="kpi-value">${money(td.total_profit)}</span>
-          <span class="kpi-foot">Margin ${td.margin_pct || 0}%</span>
-        </div>
-        <div class="kpi-card">
-          <span class="micro-label">LOW STOCK</span>
-          <span class="kpi-value">${num(lowStock.length)}</span>
-          <span class="kpi-foot">${num((s.inventory || {}).product_count || 0)} total product(s)</span>
         </div>
       </section>
 
@@ -133,9 +109,6 @@
 
     window.Charts.renderMomChart(root.querySelector("#home-mom-chart"), s.mom_series || [], cmp, state.ui.momMode);
     window.Charts.renderTodayProductsChart(root.querySelector("#home-today-chart"), topToday, state.ui.todayChartMode);
-
-    contextActions.querySelector("#home-add-sale-btn").onclick = (e) => window.SalesView.openAddSalePopover(e.currentTarget);
-    contextActions.querySelector("#home-ai-btn").onclick = () => window.App.switchTab("ai");
 
     root.querySelector("#home-news-form").onsubmit = async (e) => {
       e.preventDefault();

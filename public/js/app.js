@@ -8,7 +8,6 @@
     product:    { title: "PRODUCT",    hint: "Editable retail prices, market price, photos & stock", view: () => window.ProductView },
     manage:     { title: "MANAGE",     hint: "Today's calculated tally with manual + / − adjustments", view: () => window.ManageView },
     calculator: { title: "CALCULATOR", hint: "Smooth calculator with margin/discount helpers & tape", view: () => window.CalculatorView },
-    history:    { title: "HISTORY",    hint: "Daily/monthly ledger, bargains audit & CSV/JSON export", view: () => window.HistoryView },
     ai:         { title: "AI CHAT",    hint: "Private AI business & newsletter chatbot + product commands", view: () => window.AiView },
     themes:     { title: "THEMES",     hint: "Switch visual presets, accent, ticker & currency", view: () => window.ThemesView }
   };
@@ -125,12 +124,10 @@
   function renderActiveTab() {
     const meta = TAB_META[state.activeTab] || TAB_META.homepage;
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === state.activeTab));
-    document.getElementById("context-crumb").textContent = `WORKSPACE / ${meta.title}`;
-    document.getElementById("context-hint").textContent = meta.hint;
 
     const root = document.getElementById("view-root");
-    const actions = document.getElementById("context-actions");
-    actions.innerHTML = "";
+    // Detached container keeps legacy views that assign contextActions.innerHTML working cleanly
+    const actions = document.createElement("div");
     // Restart smooth view animation
     root.style.animation = "none";
     void root.offsetWidth;
@@ -550,7 +547,6 @@
 
     document.getElementById("btn-date-prev").onclick = () => setDate(shiftDate(state.date, -1));
     document.getElementById("btn-date-next").onclick = () => setDate(shiftDate(state.date, 1));
-    document.getElementById("btn-date-today").onclick = () => setDate(state.today);
     document.getElementById("active-date-input").onchange = (e) => setDate(e.target.value);
 
     document.getElementById("btn-toggle-sidebar").onclick = () => {

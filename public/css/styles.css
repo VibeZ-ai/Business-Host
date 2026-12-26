@@ -446,6 +446,7 @@ button:disabled {
 
 .sidebar.collapsed .sidebar-header,
 .sidebar.collapsed .tab-label-wrap,
+.sidebar.collapsed .sidebar-date-wrap,
 .sidebar.collapsed .sidebar-footer,
 .sidebar.collapsed .tab-node {
   display: none;
@@ -553,6 +554,37 @@ button:disabled {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.sidebar-date-wrap {
+  padding: 6px 8px 4px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.sidebar-date-switcher {
+  display: flex;
+  width: 100%;
+}
+
+.sidebar-date-switcher .date-step {
+  width: 22px;
+  padding: 0;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sidebar-date-switcher #active-date-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  font-size: 10px;
+  padding: 0 3px;
+  border-right: 1px solid var(--border-soft);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-mono);
 }
 
 .sidebar-footer {
@@ -1925,7 +1957,7 @@ button:disabled {
   animation: popIn 0.16s ease-out;
 }
 
-.modal-dialog.wide { width: 660px; }
+.modal-dialog.wide { width: 820px; }
 
 /* Receipt modal (like the dark-header ivory table modal in the theme video!) */
 .receipt-header {

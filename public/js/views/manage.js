@@ -3,7 +3,11 @@
   const { state, esc, money, num, toast, flashSaved, openModal, closeModal } = window.Store;
 
   function render(root, contextActions) {
-    const td = (state.summary || {}).today || {};
+    const s = state.summary || {};
+    const td = s.today || {};
+    const tm = s.this_month || {};
+    const lm = s.last_month || {};
+    const cmp = s.comparison || {};
     const rev = Number(td.total_revenue || 0);
     const cost = Number(td.total_cost || 0);
     const barg = Number(td.bargain_discount || 0);
@@ -11,10 +15,6 @@
     const tAdd = Number(td.manage_add || 0);
     const tSub = Number(td.manage_sub || 0);
     const finalProfit = Number(td.adjusted_profit || 0);
-
-    contextActions.innerHTML = `
-      <button class="btn btn-sm btn-dark" id="mng-receipt-btn">VIEW CLOSING SLIP</button>
-    `;
 
     const adjRows = state.adjustments.length ? state.adjustments.map(a => `
       <tr data-aid="${a.id}">
@@ -31,6 +31,38 @@
       </tr>`).join("") : `<tr><td colspan="5"><div class="empty-state" style="padding:22px">No manual + / − adjustments logged for ${esc(state.date)}.</div></td></tr>`;
 
     root.innerHTML = `
+      <!-- Current Month & Previous Month + CSV Export Buttons (moved from History) -->
+      <section class="home-charts-grid" style="grid-template-columns:1fr 1fr">
+        <div class="card card-dark">
+          <div class="card-head">
+            <div class="card-title-group">
+              <span class="micro-label" style="color:var(--ink-muted-dark)">CURRENT MONTH</span>
+              <span class="card-title">${esc(cmp.this_month_label || "This Month")}</span>
+            </div>
+            <span class="badge badge-accent">${tm.margin_pct || 0}% MARGIN</span>
+          </div>
+          <div class="card-body tally-compare" style="margin-bottom:0">
+            <div class="tally-box"><span class="micro-label">SALES</span><div class="tally-box-val">${money(tm.total_revenue)}</div></div>
+            <div class="tally-box"><span class="micro-label">PROFIT</span><div class="tally-box-val" style="color:var(--accent)">${money(tm.total_profit)}</div></div>
+            <div class="tally-box"><span class="micro-label">UNITS</span><div class="tally-box-val">${num(tm.total_qty)}</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title-group">
+              <span class="micro-label">PREVIOUS MONTH</span>
+              <span class="card-title">${esc(cmp.last_month_label || "Last Month")}</span>
+            </div>
+            <span class="badge badge-muted">${lm.margin_pct || 0}% MARGIN</span>
+          </div>
+          <div class="card-body tally-compare" style="margin-bottom:0">
+            <div class="tally-box" style="background:var(--bg-paper);color:var(--ink);border-color:var(--border-soft)"><span class="micro-label" style="color:var(--ink-muted)">SALES</span><div class="tally-box-val" style="color:var(--ink)">${money(lm.total_revenue)}</div></div>
+            <div class="tally-box" style="background:var(--bg-paper);color:var(--ink);border-color:var(--border-soft)"><span class="micro-label" style="color:var(--ink-muted)">PROFIT</span><div class="tally-box-val" style="color:var(--good)">${money(lm.total_profit)}</div></div>
+            <div class="tally-box" style="background:var(--bg-paper);color:var(--ink);border-color:var(--border-soft)"><span class="micro-label" style="color:var(--ink-muted)">UNITS</span><div class="tally-box-val" style="color:var(--ink)">${num(lm.total_qty)}</div></div>
+          </div>
+        </div>
+      </section>
+
       <section class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
         <div class="kpi-card hero">
           <span class="micro-label">FINAL ADJUSTED PROFIT</span>
@@ -258,7 +290,6 @@
     });
 
     const slipFn = () => openClosingSlip();
-    contextActions.querySelector("#mng-receipt-btn").onclick = slipFn;
     root.querySelector("#mng-slip-inline").onclick = slipFn;
   }
 

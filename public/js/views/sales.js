@@ -1,12 +1,8 @@
-/* Tab 2: Sales ("Sells") — Linked product rows, bargain pricing, compact Add dropdown, +/- qty & Cost vs Gain chart */
+/* Tab 2: Sales — Multi-item customer cart, PDF invoice download, +/- qty & bargain pricing */
 (function () {
-  const { state, esc, money, num, toast, flashSaved, openPopover, closePopover, openModal, closeModal } = window.Store;
+  const { state, esc, money, num, toast, flashSaved, closePopover, openModal, closeModal } = window.Store;
 
-  function render(root, contextActions) {
-    contextActions.innerHTML = `
-      <button class="btn btn-accent" id="sales-add-btn">${Icons.get("plus")} ADD SALE</button>
-    `;
-
+  function render(root, _contextActions) {
     const q = (state.ui.salesSearch || "").toLowerCase();
     const flt = state.ui.salesFilter || "all";
 
@@ -26,7 +22,6 @@
     const totReg = filtered.reduce((s, r) => s + Number(r.total_regular || 0), 0);
     const totSale = filtered.reduce((s, r) => s + Number(r.total_sale || 0), 0);
     const totGain = filtered.reduce((s, r) => s + Number(r.total_gain || 0), 0);
-    const totBargDiff = filtered.reduce((s, r) => s + (Number(r.is_bargain) === 1 ? Number(r.bargain_diff || 0) : 0), 0);
 
     const rowsHtml = filtered.length ? filtered.map(r => {
       const isBarg = Number(r.is_bargain) === 1;
@@ -64,11 +59,11 @@
             <button class="btn-icon del" data-sact="del" title="Delete sale & restore stock">${Icons.get("trash")}</button>
           </td>
         </tr>`;
-    }).join("") : `<tr><td colspan="8"><div class="empty-state"><strong>No sales recorded for ${esc(state.date)}</strong><span>Click <strong>+ ADD SALE</strong> above to pick a product, quantity, or bargain price.</span></div></td></tr>`;
+    }).join("") : `<tr><td colspan="8"><div class="empty-state"><strong>No sales recorded for ${esc(state.date)}</strong><span>Click <strong>+ ADD SALE</strong> to ring up one or multiple items and generate a PDF invoice.</span></div></td></tr>`;
 
     root.innerHTML = `
-      <!-- KPI Strip for Sales Date -->
-      <section class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      <!-- KPI Strip for Sales Date (removed Bargain Difference card) -->
+      <section class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
         <div class="kpi-card hero">
           <span class="micro-label">PROFIT</span>
           <span class="kpi-value">${money(totGain, true)}</span>
@@ -84,23 +79,6 @@
           <span class="kpi-value">${money(totCost)}</span>
           <span class="kpi-foot">Regular value: ${money(totReg)}</span>
         </div>
-        <div class="kpi-card">
-          <span class="micro-label">BARGAIN DIFFERENCE</span>
-          <span class="kpi-value">${money(totBargDiff)}</span>
-          <span class="kpi-foot">Master product prices untouched</span>
-        </div>
-      </section>
-
-      <!-- Cost vs Gain Visual Chart (one product after another) -->
-      <section class="card card-paper">
-        <div class="card-head">
-          <div class="card-title-group">
-            <span class="micro-label">PRODUCT-BY-PRODUCT CHART</span>
-            <span class="card-title">Total Cost vs Total Sale &amp; Gain (${esc(state.date)})</span>
-          </div>
-          <span class="badge badge-muted">${filtered.length} ITEM(S)</span>
-        </div>
-        <div id="sales-cost-gain-chart"></div>
       </section>
 
       <!-- Main Sales Ledger Table -->
@@ -153,11 +131,7 @@
       </section>
     `;
 
-    window.Charts.renderCostGainChart(root.querySelector("#sales-cost-gain-chart"), filtered);
-
-    const addHandler = (e) => openAddSalePopover(e.currentTarget);
-    contextActions.querySelector("#sales-add-btn").onclick = addHandler;
-    root.querySelector("#sales-add-btn-2").onclick = addHandler;
+    root.querySelector("#sales-add-btn-2").onclick = (e) => openAddSalePopover(e.currentTarget);
     root.querySelector("#sales-export-btn").onclick = () => {
       window.open(window.Api.downloadUrl("/api/export/csv?type=sales"), "_blank");
     };
@@ -166,13 +140,13 @@
     srch.oninput = () => {
       state.ui.salesSearch = srch.value;
       const pos = srch.selectionStart;
-      render(root, contextActions);
+      render(root, _contextActions);
       const next = root.querySelector("#sales-search");
       if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch {} }
     };
 
     root.querySelectorAll("[data-sf]").forEach(btn => {
-      btn.onclick = () => { state.ui.salesFilter = btn.dataset.sf; render(root, contextActions); };
+      btn.onclick = () => { state.ui.salesFilter = btn.dataset.sf; render(root, _contextActions); };
     });
 
     root.querySelectorAll("[data-sact]").forEach(el => {
@@ -224,93 +198,172 @@
     });
   }
 
-  /* 2a. Compact Dropdown Add Sale Popup (with Bargain price override!) */
-  function openAddSalePopover(anchorEl, preselectProductId) {
+  /* Post-sale Invoice Preview & Download Modal */
+  function openSaleInvoiceModal(invoiceData) {
+    const totalQty = invoiceData.items.reduce((s, it) => s + Number(it.quantity || 0), 0);
+    const totalAmt = invoiceData.items.reduce((s, it) => s + Number(it.quantity || 0) * Number(it.unit_sale_price || 0), 0);
+
+    const rows = invoiceData.items.map((it, i) => `
+      <tr>
+        <td class="num">${i + 1}</td>
+        <td><strong>${esc(it.product_name)}</strong><div class="prod-sku">${esc(it.product_sku || "")}</div></td>
+        <td class="center num">${num(it.quantity)}</td>
+        <td class="right num">${money(it.unit_sale_price)}</td>
+        <td class="right num"><strong>${money(Number(it.quantity) * Number(it.unit_sale_price))}</strong></td>
+      </tr>
+    `).join("");
+
+    openModal(`
+      <div class="receipt-header">
+        <div>
+          <div class="micro-label" style="color:var(--ink-muted-dark)">SALES INVOICE READY</div>
+          <div style="font-size:18px;font-weight:800;font-family:var(--font-mono)">${esc(invoiceData.shopName)}</div>
+          <div style="font-size:11px;color:var(--ink-muted-dark);font-family:var(--font-mono)">${esc(invoiceData.invoiceNo)} · ${esc(invoiceData.date)} · ${esc(invoiceData.customer || "Walk-in Customer")}</div>
+        </div>
+        <span class="badge badge-accent">SAVED</span>
+      </div>
+      <div class="popover-body" style="padding:12px">
+        <table class="ledger-table" style="font-size:12px">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Product</th>
+              <th class="center">Qty</th>
+              <th class="right">Selling Price</th>
+              <th class="right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2">GRAND TOTAL</td>
+              <td class="center num">${num(totalQty)}</td>
+              <td></td>
+              <td class="right num" style="color:var(--accent)">${money(totalAmt)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="popover-foot">
+        <button class="btn" id="inv-close">CLOSE</button>
+        <button class="btn btn-accent" id="inv-download-pdf">DOWNLOAD INVOICE PDF</button>
+      </div>
+    `, (dlg) => {
+      dlg.querySelector("#inv-close").onclick = closeModal;
+      dlg.querySelector("#inv-download-pdf").onclick = () => {
+        window.InvoicePdf.downloadSaleInvoicePdf(invoiceData);
+        toast("Sale Invoice PDF downloaded!", "good");
+      };
+    }, true);
+  }
+
+  /* 2a. Multi-Item Add Sale Modal (1 customer can buy multiple items + auto PDF invoice) */
+  function openAddSalePopover(_anchorEl, preselectProductId) {
+    closePopover();
     if (!state.products.length) {
       toast("Add a product first in the Product tab!", "error");
       return;
     }
 
     let selectedId = preselectProductId || state.products[0].id;
-    let qty = 1;
     let searchTerm = "";
-    let customPrice = null; // null means use product.store_price
+    let customPrice = null;
+    const cart = [];
 
     const html = `
-        <div class="popover-head">
-          <div>
-            <div class="micro-label">SALES ENTRY · ${esc(state.date)}</div>
-            <strong style="font-size:14px">Add Sold Product</strong>
-          </div>
-          <button class="btn-icon" id="pop-close" aria-label="Close">×</button>
+      <div class="popover-head">
+        <div>
+          <div class="micro-label">MULTI-ITEM SALES ENTRY · ${esc(state.date)}</div>
+          <strong style="font-size:15px">Add Customer Sale &amp; Generate Invoice</strong>
         </div>
-      <div class="popover-body">
-        <div class="field">
-          <label>Select Product (linked from Product tab)</label>
-          <input class="input" id="pop-sale-search" type="search" placeholder="Filter by product name or SKU…" />
-        </div>
-        <div class="picker-list" id="pop-picker-list"></div>
-
-        <div class="form-grid-2">
+        <button class="btn-icon" id="ms-close" aria-label="Close">×</button>
+      </div>
+      <div class="popover-body" style="display:grid;grid-template-columns:1.05fr 0.95fr;gap:14px;align-items:start">
+        <!-- Left: Product Picker + Price/Qty -->
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
           <div class="field">
-            <label>Quantity Sold</label>
-            <div class="stepper" style="width:100%">
-              <button class="step-btn" id="pop-qty-dec" type="button" style="width:32px;height:30px">−</button>
-              <input class="step-val" id="pop-qty-val" type="number" min="1" value="1" style="flex:1;height:30px" />
-              <button class="step-btn" id="pop-qty-inc" type="button" style="width:32px;height:30px">+</button>
+            <label>Select Product</label>
+            <input class="input" id="ms-search" type="search" placeholder="Filter by name or SKU…" />
+          </div>
+          <div class="picker-list" id="ms-picker-list" style="max-height:175px"></div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label>Quantity</label>
+              <div class="stepper" style="width:100%">
+                <button class="step-btn" id="ms-qty-dec" type="button" style="width:30px;height:30px">−</button>
+                <input class="step-val" id="ms-qty-val" type="number" min="1" value="1" style="flex:1;height:30px" />
+                <button class="step-btn" id="ms-qty-inc" type="button" style="width:30px;height:30px">+</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Selling Price (${esc(state.settings.currency || "₹")})</label>
+              <input class="input num" id="ms-unit-price" type="number" step="0.01" min="0" />
             </div>
           </div>
-          <div class="field">
-            <label>Unit Sale Price (${esc(state.settings.currency || "₹")})</label>
-            <input class="input num" id="pop-unit-price" type="number" step="0.01" min="0" />
-          </div>
-        </div>
 
-        <div class="bargain-box" id="pop-bargain-box">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
-            <span class="micro-label" id="pop-bargain-label">REGULAR STORE PRICE</span>
-            <div style="display:flex;gap:4px">
-              <button class="btn btn-sm" type="button" data-disc="0">STD</button>
-              <button class="btn btn-sm" type="button" data-disc="5">-5%</button>
-              <button class="btn btn-sm" type="button" data-disc="10">-10%</button>
-              <button class="btn btn-sm" type="button" data-flat="20">-20</button>
-              <button class="btn btn-sm" type="button" data-flat="50">-50</button>
+          <div class="bargain-box" id="ms-bargain-box" style="padding:7px 9px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">
+              <span class="micro-label" id="ms-bargain-label">REGULAR STORE PRICE</span>
+              <div style="display:flex;gap:4px">
+                <button class="btn btn-sm" type="button" data-disc="0">STD</button>
+                <button class="btn btn-sm" type="button" data-disc="5">-5%</button>
+                <button class="btn btn-sm" type="button" data-disc="10">-10%</button>
+                <button class="btn btn-sm" type="button" data-flat="20">-20</button>
+              </div>
             </div>
           </div>
-          <div style="font-size:11px;line-height:1.35" id="pop-bargain-hint">
-            Lower or edit Unit Sale Price for bargained sales. Product's real master price stays unchanged!
+
+          <button class="btn btn-dark" id="ms-add-to-cart" type="button" style="width:100%">+ ADD ITEM TO BILL</button>
+        </div>
+
+        <!-- Right: Customer Cart Summary -->
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:0;border-left:1px solid var(--border-soft);padding-left:14px">
+          <div class="field">
+            <label>Customer Name / Note (optional, shown on invoice)</label>
+            <input class="input" id="ms-customer" type="text" placeholder="e.g., Rahul Sharma" maxlength="100" />
           </div>
-        </div>
 
-        <div class="field">
-          <label>Customer / Bargain Note (optional)</label>
-          <input class="input" id="pop-sale-note" type="text" placeholder="e.g., Regular customer discount" maxlength="140" />
-        </div>
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <span class="micro-label">ITEMS IN BILL</span>
+            <span class="badge badge-accent" id="ms-cart-count">0 ITEMS</span>
+          </div>
 
-        <div class="preview-strip">
-          <div><div class="micro-label">COST</div><div class="val" id="pv-cost">—</div></div>
-          <div><div class="micro-label">SALE TOTAL</div><div class="val" id="pv-sale" style="color:var(--accent)">—</div></div>
-          <div><div class="micro-label">GAIN</div><div class="val" id="pv-gain">—</div></div>
-          <div><div class="micro-label">STOCK LEFT</div><div class="val" id="pv-stock">—</div></div>
+          <div id="ms-cart-list" style="min-height:160px;max-height:220px;overflow-y:auto;border:1px solid var(--border-soft);border-radius:var(--radius-sm);background:var(--bg-paper-2);padding:6px">
+            <div style="text-align:center;padding:24px 8px;color:var(--ink-muted);font-size:12px">
+              No items added yet.<br>Pick a product on the left and click <strong>+ ADD ITEM TO BILL</strong>.
+            </div>
+          </div>
+
+          <div class="preview-strip" style="grid-template-columns:1fr 1fr 1fr">
+            <div><div class="micro-label">TOTAL QTY</div><div class="val" id="ms-tot-qty">0</div></div>
+            <div><div class="micro-label">BILL TOTAL</div><div class="val" id="ms-tot-sale" style="color:var(--accent)">${money(0)}</div></div>
+            <div><div class="micro-label">EST. GAIN</div><div class="val" id="ms-tot-gain">${money(0, true)}</div></div>
+          </div>
         </div>
       </div>
       <div class="popover-foot">
-        <button class="btn" id="pop-cancel" type="button">CANCEL</button>
-        <button class="btn btn-accent" id="pop-save" type="button">ADD TO SALES</button>
+        <button class="btn" id="ms-cancel" type="button">CANCEL</button>
+        <button class="btn btn-accent" id="ms-save" type="button">COMPLETE SALE &amp; INVOICE</button>
       </div>
     `;
 
-    openPopover(anchorEl, html, (card) => {
-      const listEl = card.querySelector("#pop-picker-list");
-      const srchEl = card.querySelector("#pop-sale-search");
-      const qtyEl = card.querySelector("#pop-qty-val");
-      const priceEl = card.querySelector("#pop-unit-price");
-      const bBox = card.querySelector("#pop-bargain-box");
-      const bLbl = card.querySelector("#pop-bargain-label");
-      const bHint = card.querySelector("#pop-bargain-hint");
+    openModal(html, (dlg) => {
+      const listEl = dlg.querySelector("#ms-picker-list");
+      const srchEl = dlg.querySelector("#ms-search");
+      const qtyEl = dlg.querySelector("#ms-qty-val");
+      const priceEl = dlg.querySelector("#ms-unit-price");
+      const bBox = dlg.querySelector("#ms-bargain-box");
+      const bLbl = dlg.querySelector("#ms-bargain-label");
+      const cartEl = dlg.querySelector("#ms-cart-list");
+      const cartCountEl = dlg.querySelector("#ms-cart-count");
 
       function getProd() {
         return state.products.find(p => p.id === selectedId) || state.products[0];
+      }
+
+      function cartQtyForProduct(pid) {
+        return cart.filter(c => c.product_id === pid).reduce((s, c) => s + c.quantity, 0);
       }
 
       function renderList() {
@@ -321,7 +374,7 @@
             <img src="${esc(Icons.thumb(p.image_data_uri, p.sku || p.name))}" alt="" />
             <div style="min-width:0">
               <div style="font-weight:700;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</div>
-              <div class="prod-sku">${esc(p.sku)} · Stock: <strong>${p.stock}</strong> ${esc(p.unit)}</div>
+              <div class="prod-sku">${esc(p.sku)} · Stock: <strong>${p.stock - cartQtyForProduct(p.id)}</strong> ${esc(p.unit)}</div>
             </div>
             <div class="num" style="font-weight:700;font-size:12px">${money(p.store_price)}</div>
           </button>`).join("") : `<div style="padding:12px;text-align:center;color:var(--ink-muted)">No matching product</div>`;
@@ -330,104 +383,177 @@
           b.onclick = () => {
             selectedId = Number(b.dataset.pid);
             customPrice = null;
-            const p = getProd();
-            priceEl.value = p.store_price;
+            priceEl.value = getProd().store_price;
             renderList();
-            updatePreview();
+            updateBargainHint();
           };
         });
       }
 
-      function updatePreview() {
+      function updateBargainHint() {
         const p = getProd();
         if (!p) return;
-        qty = Math.max(1, parseInt(qtyEl.value, 10) || 1);
         const uPrice = customPrice !== null ? customPrice : Number(p.store_price || 0);
         const isBarg = Math.abs(uPrice - Number(p.store_price || 0)) > 0.005;
-        const totCost = qty * Number(p.cost_price || 0);
-        const totSale = qty * uPrice;
-        const totGain = totSale - totCost;
-        const left = Number(p.stock || 0) - qty;
-
         bBox.classList.toggle("active", isBarg);
         if (isBarg) {
           const diff = Number(p.store_price || 0) - uPrice;
-          bLbl.textContent = diff > 0 ? `BARGAIN PRICE (−${money(diff)}/unit)` : `CUSTOM PRICE (+${money(-diff)}/unit)`;
-          bHint.textContent = `Master price stays ${money(p.store_price)} untouched • Total sale adjusts to ${money(totSale)}.`;
+          bLbl.textContent = diff > 0 ? `BARGAIN (−${money(diff)}/unit)` : `CUSTOM (+${money(-diff)}/unit)`;
         } else {
           bLbl.textContent = "REGULAR STORE PRICE";
-          bHint.textContent = "Lower or edit Unit Sale Price for bargained sales. Product's real master price stays unchanged!";
+        }
+      }
+
+      function renderCart() {
+        cartCountEl.textContent = `${cart.length} ITEM${cart.length === 1 ? "" : "S"}`;
+        if (!cart.length) {
+          cartEl.innerHTML = `<div style="text-align:center;padding:24px 8px;color:var(--ink-muted);font-size:12px">No items added yet.<br>Pick a product on the left and click <strong>+ ADD ITEM TO BILL</strong>.</div>`;
+        } else {
+          cartEl.innerHTML = cart.map((c, idx) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;background:var(--bg-paper);border:1px solid var(--border-soft);border-radius:var(--radius-sm);margin-bottom:5px">
+              <div style="min-width:0;flex:1">
+                <div style="font-weight:700;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.product_name)}</div>
+                <div class="prod-sku">${num(c.quantity)} × ${money(c.unit_sale_price)} ${c.is_bargain ? '<span class="badge badge-accent" style="font-size:8.5px;padding:0 4px">BARGAIN</span>' : ""}</div>
+              </div>
+              <div class="num" style="font-weight:800;font-size:12px">${money(c.quantity * c.unit_sale_price)}</div>
+              <button type="button" class="btn-icon del" data-rm="${idx}" title="Remove item" style="width:22px;height:22px">×</button>
+            </div>
+          `).join("");
+          cartEl.querySelectorAll("[data-rm]").forEach(b => {
+            b.onclick = () => {
+              cart.splice(Number(b.dataset.rm), 1);
+              renderCart();
+              renderList();
+            };
+          });
         }
 
-        card.querySelector("#pv-cost").textContent = money(totCost);
-        card.querySelector("#pv-sale").textContent = money(totSale);
-        const gEl = card.querySelector("#pv-gain");
+        const totQty = cart.reduce((s, c) => s + c.quantity, 0);
+        const totSale = cart.reduce((s, c) => s + c.quantity * c.unit_sale_price, 0);
+        const totGain = cart.reduce((s, c) => s + c.quantity * (c.unit_sale_price - c.cost_price), 0);
+        dlg.querySelector("#ms-tot-qty").textContent = num(totQty);
+        dlg.querySelector("#ms-tot-sale").textContent = money(totSale);
+        const gEl = dlg.querySelector("#ms-tot-gain");
         gEl.textContent = money(totGain, true);
         gEl.style.color = totGain >= 0 ? "#a3e635" : "#fb7185";
-        const sEl = card.querySelector("#pv-stock");
-        sEl.textContent = `${left}`;
-        sEl.style.color = left < 0 ? "#fb7185" : (left <= p.min_stock ? "#fbbf24" : "#f1f2e9");
       }
 
       const initProd = getProd();
       priceEl.value = initProd.store_price;
       renderList();
-      updatePreview();
+      updateBargainHint();
       srchEl.focus();
 
       srchEl.oninput = () => { searchTerm = srchEl.value; renderList(); };
-      qtyEl.oninput = updatePreview;
       priceEl.oninput = () => {
         const v = parseFloat(priceEl.value);
         customPrice = isNaN(v) ? getProd().store_price : Math.max(0, v);
-        updatePreview();
+        updateBargainHint();
       };
-      card.querySelector("#pop-qty-dec").onclick = () => { qtyEl.value = Math.max(1, (parseInt(qtyEl.value, 10) || 1) - 1); updatePreview(); };
-      card.querySelector("#pop-qty-inc").onclick = () => { qtyEl.value = (parseInt(qtyEl.value, 10) || 1) + 1; updatePreview(); };
+      dlg.querySelector("#ms-qty-dec").onclick = () => { qtyEl.value = Math.max(1, (parseInt(qtyEl.value, 10) || 1) - 1); };
+      dlg.querySelector("#ms-qty-inc").onclick = () => { qtyEl.value = (parseInt(qtyEl.value, 10) || 1) + 1; };
 
-      card.querySelectorAll("[data-disc]").forEach(b => {
+      dlg.querySelectorAll("[data-disc]").forEach(b => {
         b.onclick = () => {
           const pct = Number(b.dataset.disc);
           const reg = Number(getProd().store_price || 0);
           customPrice = Math.max(0, Math.round(reg * (1 - pct / 100) * 100) / 100);
           priceEl.value = customPrice;
-          updatePreview();
+          updateBargainHint();
         };
       });
-      card.querySelectorAll("[data-flat]").forEach(b => {
+      dlg.querySelectorAll("[data-flat]").forEach(b => {
         b.onclick = () => {
           const flat = Number(b.dataset.flat);
           const reg = Number(getProd().store_price || 0);
           customPrice = Math.max(0, Math.round((reg - flat) * 100) / 100);
           priceEl.value = customPrice;
-          updatePreview();
+          updateBargainHint();
         };
       });
 
-      card.querySelector("#pop-close").onclick = closePopover;
-      card.querySelector("#pop-cancel").onclick = closePopover;
-
-      card.querySelector("#pop-save").onclick = async () => {
+      dlg.querySelector("#ms-add-to-cart").onclick = () => {
         const p = getProd();
         const qVal = Math.max(1, parseInt(qtyEl.value, 10) || 1);
         const uVal = Math.max(0, parseFloat(priceEl.value) || 0);
-        const note = card.querySelector("#pop-sale-note").value.trim();
-        try {
-          await window.Api.createSale({
-            sale_date: state.date,
+        const allowNeg = state.settings.allow_negative_stock === "1";
+        if (!allowNeg && cartQtyForProduct(p.id) + qVal > p.stock) {
+          toast(`Only ${p.stock - cartQtyForProduct(p.id)} left in stock for "${p.name}".`, "error");
+          return;
+        }
+        const existing = cart.find(c => c.product_id === p.id && Math.abs(c.unit_sale_price - uVal) < 0.005);
+        if (existing) {
+          existing.quantity += qVal;
+        } else {
+          cart.push({
             product_id: p.id,
-            quantity: qVal,
+            product_name: p.name,
+            product_sku: p.sku || "",
+            cost_price: Number(p.cost_price || 0),
             unit_sale_price: uVal,
-            note
+            quantity: qVal,
+            is_bargain: Math.abs(uVal - Number(p.store_price || 0)) > 0.005
           });
-          closePopover();
-          flashSaved();
-          const isB = Math.abs(uVal - Number(p.store_price)) > 0.005;
-          toast(`Added ${qVal}× "${p.name}"${isB ? " (Bargain)" : ""} · Stock updated`, "good", true);
-          await window.App.reload();
-        } catch (err) { toast(err.message, "error"); }
+        }
+        qtyEl.value = 1;
+        renderCart();
+        renderList();
       };
-    }, 450);
+
+      dlg.querySelector("#ms-close").onclick = closeModal;
+      dlg.querySelector("#ms-cancel").onclick = closeModal;
+
+      dlg.querySelector("#ms-save").onclick = async () => {
+        const customer = dlg.querySelector("#ms-customer").value.trim();
+        // If user forgot to click "Add Item to Bill", auto-add the currently selected item
+        if (!cart.length) {
+          const p = getProd();
+          const qVal = Math.max(1, parseInt(qtyEl.value, 10) || 1);
+          const uVal = Math.max(0, parseFloat(priceEl.value) || 0);
+          cart.push({
+            product_id: p.id,
+            product_name: p.name,
+            product_sku: p.sku || "",
+            cost_price: Number(p.cost_price || 0),
+            unit_sale_price: uVal,
+            quantity: qVal,
+            is_bargain: Math.abs(uVal - Number(p.store_price || 0)) > 0.005
+          });
+        }
+
+        const saveBtn = dlg.querySelector("#ms-save");
+        saveBtn.disabled = true;
+        saveBtn.textContent = "SAVING…";
+        try {
+          for (const item of cart) {
+            await window.Api.createSale({
+              sale_date: state.date,
+              product_id: item.product_id,
+              quantity: item.quantity,
+              unit_sale_price: item.unit_sale_price,
+              note: customer
+            });
+          }
+          const invoiceData = {
+            shopName: state.settings.shop_name || "MY SHOP",
+            invoiceNo: `INV-${state.date.replace(/-/g, "")}-${Date.now().toString().slice(-4)}`,
+            date: state.date,
+            customer: customer || "Walk-in Customer",
+            currency: state.settings.currency || "₹",
+            items: cart.slice()
+          };
+          closeModal();
+          flashSaved();
+          toast(`Saved ${cart.length} item(s) · Invoice ready!`, "good", true);
+          await window.App.reload();
+          openSaleInvoiceModal(invoiceData);
+        } catch (err) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = "COMPLETE SALE & INVOICE";
+          toast(err.message, "error");
+        }
+      };
+    }, true);
   }
 
   function openEditSaleModal(sale) {
@@ -455,7 +581,7 @@
           </div>
         </div>
         <div class="field">
-          <label>Note / Bargain Reason</label>
+          <label>Customer / Bargain Note</label>
           <input class="input" id="es-note" type="text" value="${esc(sale.note || "")}" maxlength="140" />
         </div>
       </div>

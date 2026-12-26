@@ -86,7 +86,7 @@
     <div class="workspace-body">
       <aside class="sidebar" id="sidebar">
         <div class="sidebar-header">
-          <span class="micro-label">NAVIGATION · 8 TABS</span>
+          <span class="micro-label">NAVIGATION · 7 TABS</span>
         </div>
         <nav class="tab-nav" id="tab-nav" aria-label="Main Tabs">
           <button class="tab-btn active" data-tab="homepage">
@@ -129,14 +129,6 @@
               <span class="tab-sub">Quick math</span>
             </span>
           </button>
-          <button class="tab-btn" data-tab="history">
-            <span class="tab-node"></span>
-            <span class="tab-icon" data-icon="history"></span>
-            <span class="tab-label-wrap">
-              <span class="tab-title">History</span>
-              <span class="tab-sub">Ledger &amp; CSV</span>
-            </span>
-          </button>
           <button class="tab-btn" data-tab="ai">
             <span class="tab-node"></span>
             <span class="tab-icon" data-icon="ai"></span>
@@ -154,6 +146,14 @@
             </span>
           </button>
         </nav>
+
+        <div class="sidebar-date-wrap">
+          <div class="date-switcher sidebar-date-switcher" title="Active ledger date">
+            <button class="date-step" id="btn-date-prev" aria-label="Previous day">‹</button>
+            <input type="date" id="active-date-input" aria-label="Select date" />
+            <button class="date-step" id="btn-date-next" aria-label="Next day">›</button>
+          </div>
+        </div>
 
         <div class="sidebar-footer">
           <div class="side-telemetry">
@@ -174,24 +174,6 @@
       </aside>
 
       <main class="main-panel">
-        <!-- Context sub-bar inspired by the reference theme video -->
-        <div class="context-bar">
-          <div class="context-left">
-            <span class="context-crumb" id="context-crumb">WORKSPACE / HOMEPAGE</span>
-            <span class="context-sep">·</span>
-            <span class="context-hint" id="context-hint">Today's summary &amp; profit analytics</span>
-          </div>
-          <div class="context-right">
-            <div class="date-switcher" title="Active ledger date">
-              <button class="date-step" id="btn-date-prev" aria-label="Previous day">‹</button>
-              <input type="date" id="active-date-input" aria-label="Select date" />
-              <button class="date-step" id="btn-date-next" aria-label="Next day">›</button>
-              <button class="date-today-btn" id="btn-date-today">TODAY</button>
-            </div>
-            <div id="context-actions" class="context-actions"></div>
-          </div>
-        </div>
-
         <!-- Scrollable View Canvas -->
         <div class="view-canvas" id="view-canvas">
           <div id="view-root" class="view-root"></div>
@@ -219,12 +201,12 @@
   <script src="js/api.js"></script>
   <script src="js/state.js"></script>
   <script src="js/charts.js"></script>
+  <script src="js/invoice-pdf.js"></script>
   <script src="js/views/homepage.js"></script>
   <script src="js/views/sales.js"></script>
   <script src="js/views/product.js"></script>
   <script src="js/views/manage.js"></script>
   <script src="js/views/calculator.js"></script>
-  <script src="js/views/history.js"></script>
   <script src="js/views/ai.js"></script>
   <script src="js/views/themes.js"></script>
   <script src="js/app.js"></script>

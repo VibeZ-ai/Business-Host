@@ -1,12 +1,8 @@
-/* Tab 3: Product — Editable inventory ledger, images, +/- stock, compact Add Product dropdown */
+/* Tab 3: Product — Editable inventory ledger, multi-item stock-up batch & Stock-Up PDF invoice */
 (function () {
-  const { state, esc, money, num, toast, flashSaved, openPopover, closePopover, compressImageFile } = window.Store;
+  const { state, esc, money, num, toast, flashSaved, closePopover, openModal, closeModal, compressImageFile } = window.Store;
 
   function render(root, contextActions) {
-    contextActions.innerHTML = `
-      <button class="btn btn-accent" id="prod-add-btn">${Icons.get("plus")} ADD PRODUCT</button>
-    `;
-
     const cats = Array.from(new Set(state.products.map(p => p.category || "General"))).sort();
     const q = (state.ui.productSearch || "").toLowerCase();
     const cat = state.ui.productCategory || "all";
@@ -32,13 +28,14 @@
     const totalUnits = list.reduce((s, p) => s + Number(p.stock || 0), 0);
     const totalCostVal = list.reduce((s, p) => s + Number(p.stock || 0) * Number(p.cost_price || 0), 0);
     const totalRetailVal = list.reduce((s, p) => s + Number(p.stock || 0) * Number(p.store_price || 0), 0);
+    const lowStockCount = state.products.filter(p => Number(p.stock || 0) <= Number(p.min_stock || 0)).length;
 
     const viewMode = state.ui.productViewMode || "table";
 
     const bodyHtml = !list.length ? `
       <div class="empty-state">
         <strong>No products found</strong>
-        <span>Click <strong>+ ADD PRODUCT</strong> to add your first store item with photo, stock, and prices.</span>
+        <span>Click <strong>+ ADD PRODUCT</strong> to stock up one or multiple items and generate a stock-up PDF invoice.</span>
       </div>` : (viewMode === "grid" ? `
       <div class="prod-grid">
         ${list.map(p => {
@@ -157,22 +154,17 @@
       </div>`);
 
     root.innerHTML = `
-      <!-- Inventory Summary Strip -->
-      <section class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      <!-- Inventory Summary Strip (removed Active Products box) -->
+      <section class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
         <div class="kpi-card hero">
           <span class="micro-label">STOCK RETAIL VALUE</span>
           <span class="kpi-value">${money(totalRetailVal)}</span>
           <span class="kpi-foot">Est. profit: ${money(totalRetailVal - totalCostVal)}</span>
         </div>
         <div class="kpi-card">
-          <span class="micro-label">ACTIVE PRODUCTS</span>
-          <span class="kpi-value">${num(list.length)}</span>
-          <span class="kpi-foot">${cats.length} categories</span>
-        </div>
-        <div class="kpi-card">
           <span class="micro-label">TOTAL UNITS IN STORE</span>
           <span class="kpi-value">${num(totalUnits)}</span>
-          <span class="kpi-foot">Click any cell to inline edit</span>
+          <span class="kpi-foot">${num(lowStockCount)} low stock item(s)</span>
         </div>
         <div class="kpi-card">
           <span class="micro-label">INVENTORY COST VALUE</span>
@@ -215,9 +207,7 @@
       <input type="file" id="inline-pic-input" accept="image/*" hidden />
     `;
 
-    const addHandler = (e) => openAddProductPopover(e.currentTarget);
-    contextActions.querySelector("#prod-add-btn").onclick = addHandler;
-    root.querySelector("#prod-add-btn-2").onclick = addHandler;
+    root.querySelector("#prod-add-btn-2").onclick = (e) => openAddProductPopover(e.currentTarget);
     root.querySelector("#prod-export-btn").onclick = () => window.open(window.Api.downloadUrl("/api/export/csv?type=products"), "_blank");
 
     const srch = root.querySelector("#prod-search");
@@ -311,23 +301,74 @@
     });
   }
 
-  /* 3b. Compact Dropdown Add Product Popup */
-  function openAddProductPopover(anchorEl) {
+  /* Post-stock-up Invoice Preview & Download Modal
+     Shows ONLY: Product, Opening Stock Quantity, SKU No., Single Item Price */
+  function openStockInvoiceModal(invoiceData) {
+    const rows = invoiceData.items.map(it => `
+      <tr>
+        <td><strong>${esc(it.name)}</strong></td>
+        <td class="mono">${esc(it.sku || "—")}</td>
+        <td class="center num"><strong>${num(it.stock)}</strong></td>
+        <td class="right num"><strong>${money(it.store_price)}</strong></td>
+      </tr>
+    `).join("");
+
+    openModal(`
+      <div class="receipt-header">
+        <div>
+          <div class="micro-label" style="color:var(--ink-muted-dark)">STOCK-UP INVOICE READY</div>
+          <div style="font-size:18px;font-weight:800;font-family:var(--font-mono)">${esc(invoiceData.shopName)}</div>
+          <div style="font-size:11px;color:var(--ink-muted-dark);font-family:var(--font-mono)">${esc(invoiceData.invoiceNo)} · ${esc(invoiceData.date)}</div>
+        </div>
+        <span class="badge badge-accent">SAVED</span>
+      </div>
+      <div class="popover-body" style="padding:12px">
+        <table class="ledger-table" style="font-size:12px">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>SKU No.</th>
+              <th class="center">Opening Stock Qty</th>
+              <th class="right">Single Item Price</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <div class="popover-foot">
+        <button class="btn" id="sinv-close">CLOSE</button>
+        <button class="btn btn-accent" id="sinv-download-pdf">DOWNLOAD INVOICE PDF</button>
+      </div>
+    `, (dlg) => {
+      dlg.querySelector("#sinv-close").onclick = closeModal;
+      dlg.querySelector("#sinv-download-pdf").onclick = () => {
+        window.InvoicePdf.downloadStockInvoicePdf(invoiceData);
+        toast("Stock-Up Invoice PDF downloaded!", "good");
+      };
+    }, true);
+  }
+
+  /* 3b. Multi-Item Add / Stock Up Products Modal (with Stock-Up PDF invoice) */
+  function openAddProductPopover(_anchorEl) {
+    closePopover();
     let imageDataUri = "";
+    const batch = [];
+
     const html = `
       <div class="popover-head">
         <div>
-          <div class="micro-label">NEW INVENTORY ITEM</div>
-          <strong style="font-size:14px">Add New Product</strong>
+          <div class="micro-label">MULTI-ITEM STOCK UP</div>
+          <strong style="font-size:15px">Add Products &amp; Generate Stock-Up Invoice</strong>
         </div>
-        <button class="btn-icon" id="pp-close" aria-label="Close">×</button>
+        <button class="btn-icon" id="mp-close" aria-label="Close">×</button>
       </div>
-      <form id="pp-form">
-        <div class="popover-body">
+      <div class="popover-body" style="display:grid;grid-template-columns:1.1fr 0.9fr;gap:14px;align-items:start">
+        <!-- Left: Product Form -->
+        <form id="mp-item-form" style="display:flex;flex-direction:column;gap:8px;min-width:0">
           <div class="form-grid-2">
             <div class="field">
               <label>Product Name *</label>
-              <input class="input" id="pp-name" required placeholder="e.g., Almond Pack 500g" />
+              <input class="input" id="pp-name" placeholder="e.g., Almond Pack 500g" />
             </div>
             <div class="field">
               <label>SKU / Code (auto if blank)</label>
@@ -363,14 +404,14 @@
               <input class="input num" id="pp-market" type="number" step="0.01" min="0" value="0" />
             </div>
             <div class="field">
-              <label>My Store Price *</label>
-              <input class="input num" id="pp-store" type="number" step="0.01" min="0" value="0" required />
+              <label>Single Item Price *</label>
+              <input class="input num" id="pp-store" type="number" step="0.01" min="0" value="0" />
             </div>
           </div>
 
           <div class="form-grid-2">
             <div class="field">
-              <label>Opening Stock Qty</label>
+              <label>Opening Stock Qty *</label>
               <input class="input num" id="pp-stock" type="number" min="0" value="10" />
             </div>
             <div class="field">
@@ -380,39 +421,69 @@
           </div>
 
           <div class="field">
-            <label>Product Picture (Upload or Image URL)</label>
-            <div class="img-upload-zone" style="display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;align-items:center">
-              <img class="img-upload-preview" id="pp-img-prev" src="${esc(Icons.thumb("", "PIC"))}" alt="" style="width:58px;height:58px;object-fit:cover;display:block;border-radius:2px" />
-              <div style="min-width:0;display:flex;flex-direction:column;gap:5px">
-                <div style="display:flex;gap:5px">
-                  <button class="btn btn-sm" type="button" id="pp-pick-file" style="flex:1;min-width:0">${Icons.get("upload")}<span>Choose Image…</span></button>
-                  <button class="btn btn-sm btn-danger" type="button" id="pp-clear-img" title="Clear image">CLEAR</button>
-                </div>
-                <input class="input" id="pp-img-url" placeholder="…or paste https:// image URL" style="height:26px;font-size:11px;width:100%;min-width:0" />
-              </div>
+            <label>Details / Shelf / Notes (optional)</label>
+            <input class="input" id="pp-desc" placeholder="Optional product details…" />
+          </div>
+
+          <div class="field">
+            <label>Picture (optional)</label>
+            <div style="display:flex;gap:6px;align-items:center">
+              <img id="pp-img-prev" src="${esc(Icons.thumb("", "PIC"))}" alt="" style="width:36px;height:36px;object-fit:cover;border-radius:2px;border:1px solid var(--border-soft)" />
+              <button class="btn btn-sm" type="button" id="pp-pick-file">${Icons.get("upload")}<span>Image…</span></button>
+              <button class="btn btn-sm btn-danger" type="button" id="pp-clear-img">CLEAR</button>
+              <input class="input" id="pp-img-url" placeholder="…or paste URL" style="flex:1;min-width:0;height:28px;font-size:11px" />
               <input type="file" id="pp-file-input" accept="image/*" hidden />
             </div>
           </div>
 
-          <div class="field">
-            <label>Details / Shelf / Supplier Notes</label>
-            <input class="input" id="pp-desc" placeholder="Optional product details…" />
+          <button class="btn btn-dark" type="button" id="mp-add-batch" style="width:100%">+ ADD ITEM TO STOCK-UP BATCH</button>
+        </form>
+
+        <!-- Right: Batch List -->
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:0;border-left:1px solid var(--border-soft);padding-left:14px">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <span class="micro-label">STOCK-UP BATCH</span>
+            <span class="badge badge-accent" id="mp-batch-count">0 ITEMS</span>
+          </div>
+
+          <div id="mp-batch-list" style="min-height:220px;max-height:310px;overflow-y:auto;border:1px solid var(--border-soft);border-radius:var(--radius-sm);background:var(--bg-paper-2);padding:6px">
+            <div style="text-align:center;padding:32px 8px;color:var(--ink-muted);font-size:12px">
+              No items queued yet.<br>Fill the form on the left and click <strong>+ ADD ITEM TO STOCK-UP BATCH</strong>.
+            </div>
+          </div>
+
+          <div class="preview-strip" style="grid-template-columns:1fr 1fr">
+            <div><div class="micro-label">ITEMS</div><div class="val" id="mp-tot-items">0</div></div>
+            <div><div class="micro-label">OPENING QTY</div><div class="val" id="mp-tot-qty" style="color:var(--accent)">0</div></div>
+          </div>
+          <div style="font-size:10.5px;color:var(--ink-muted)">
+            Invoice PDF will show only: <strong>Product</strong>, <strong>SKU No.</strong>, <strong>Opening Stock Qty</strong>, and <strong>Single Item Price</strong>.
           </div>
         </div>
-        <div class="popover-foot">
-          <button class="btn" id="pp-cancel" type="button">CANCEL</button>
-          <button class="btn btn-accent" type="submit">SAVE PRODUCT</button>
-        </div>
-      </form>
+      </div>
+      <div class="popover-foot">
+        <button class="btn" id="mp-cancel" type="button">CANCEL</button>
+        <button class="btn btn-accent" id="mp-save-all" type="button">SAVE ALL &amp; INVOICE</button>
+      </div>
     `;
 
-    openPopover(anchorEl, html, (card) => {
-      const costEl = card.querySelector("#pp-cost");
-      const storeEl = card.querySelector("#pp-store");
-      const prevEl = card.querySelector("#pp-margin-prev");
-      const imgPrev = card.querySelector("#pp-img-prev");
-      const fileInp = card.querySelector("#pp-file-input");
-      const urlInp = card.querySelector("#pp-img-url");
+    openModal(html, (dlg) => {
+      const nameEl = dlg.querySelector("#pp-name");
+      const skuEl = dlg.querySelector("#pp-sku");
+      const catEl = dlg.querySelector("#pp-cat");
+      const unitEl = dlg.querySelector("#pp-unit");
+      const minEl = dlg.querySelector("#pp-min");
+      const costEl = dlg.querySelector("#pp-cost");
+      const marketEl = dlg.querySelector("#pp-market");
+      const storeEl = dlg.querySelector("#pp-store");
+      const stockEl = dlg.querySelector("#pp-stock");
+      const descEl = dlg.querySelector("#pp-desc");
+      const prevEl = dlg.querySelector("#pp-margin-prev");
+      const imgPrev = dlg.querySelector("#pp-img-prev");
+      const fileInp = dlg.querySelector("#pp-file-input");
+      const urlInp = dlg.querySelector("#pp-img-url");
+      const batchEl = dlg.querySelector("#mp-batch-list");
+      const countEl = dlg.querySelector("#mp-batch-count");
 
       function updateMargin() {
         const c = parseFloat(costEl.value) || 0;
@@ -423,12 +494,71 @@
         prevEl.style.color = g >= 0 ? "var(--accent)" : "#fb7185";
       }
 
+      function readCurrentForm() {
+        const name = nameEl.value.trim();
+        if (!name) return null;
+        return {
+          name,
+          sku: skuEl.value.trim() || `PRD-${Date.now().toString().slice(-4)}${batch.length + 1}`,
+          category: catEl.value.trim() || "General",
+          unit: unitEl.value.trim() || "pcs",
+          min_stock: Math.max(0, parseInt(minEl.value, 10) || 0),
+          cost_price: Math.max(0, parseFloat(costEl.value) || 0),
+          market_price: Math.max(0, parseFloat(marketEl.value) || 0),
+          store_price: Math.max(0, parseFloat(storeEl.value) || 0),
+          stock: Math.max(0, parseInt(stockEl.value, 10) || 0),
+          description: descEl.value.trim(),
+          image_data_uri: imageDataUri
+        };
+      }
+
+      function clearForm() {
+        nameEl.value = "";
+        skuEl.value = "";
+        costEl.value = "0";
+        marketEl.value = "0";
+        storeEl.value = "0";
+        stockEl.value = "10";
+        descEl.value = "";
+        imageDataUri = "";
+        imgPrev.src = Icons.thumb("", "PIC");
+        urlInp.value = "";
+        fileInp.value = "";
+        updateMargin();
+        nameEl.focus();
+      }
+
+      function renderBatch() {
+        countEl.textContent = `${batch.length} ITEM${batch.length === 1 ? "" : "S"}`;
+        if (!batch.length) {
+          batchEl.innerHTML = `<div style="text-align:center;padding:32px 8px;color:var(--ink-muted);font-size:12px">No items queued yet.<br>Fill the form on the left and click <strong>+ ADD ITEM TO STOCK-UP BATCH</strong>.</div>`;
+        } else {
+          batchEl.innerHTML = batch.map((it, idx) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;background:var(--bg-paper);border:1px solid var(--border-soft);border-radius:var(--radius-sm);margin-bottom:5px">
+              <div style="min-width:0;flex:1">
+                <div style="font-weight:700;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.name)}</div>
+                <div class="prod-sku">SKU: ${esc(it.sku)} · Qty: <strong>${num(it.stock)}</strong> · Price: <strong>${money(it.store_price)}</strong></div>
+              </div>
+              <button type="button" class="btn-icon del" data-rm="${idx}" title="Remove from batch" style="width:22px;height:22px">×</button>
+            </div>
+          `).join("");
+          batchEl.querySelectorAll("[data-rm]").forEach(b => {
+            b.onclick = () => {
+              batch.splice(Number(b.dataset.rm), 1);
+              renderBatch();
+            };
+          });
+        }
+        dlg.querySelector("#mp-tot-items").textContent = num(batch.length);
+        dlg.querySelector("#mp-tot-qty").textContent = num(batch.reduce((s, it) => s + Number(it.stock || 0), 0));
+      }
+
       costEl.oninput = updateMargin;
       storeEl.oninput = updateMargin;
       updateMargin();
 
-      card.querySelector("#pp-pick-file").onclick = () => fileInp.click();
-      card.querySelector("#pp-clear-img").onclick = () => {
+      dlg.querySelector("#pp-pick-file").onclick = () => fileInp.click();
+      dlg.querySelector("#pp-clear-img").onclick = () => {
         imageDataUri = "";
         imgPrev.src = Icons.thumb("", "PIC");
         urlInp.value = "";
@@ -451,35 +581,64 @@
         }
       };
 
-      card.querySelector("#pp-close").onclick = closePopover;
-      card.querySelector("#pp-cancel").onclick = closePopover;
-      card.querySelector("#pp-name").focus();
-
-      card.querySelector("#pp-form").onsubmit = async (e) => {
-        e.preventDefault();
-        const name = card.querySelector("#pp-name").value.trim();
-        if (!name) return;
-        try {
-          await window.Api.createProduct({
-            name,
-            sku: card.querySelector("#pp-sku").value.trim(),
-            category: card.querySelector("#pp-cat").value.trim() || "General",
-            unit: card.querySelector("#pp-unit").value.trim() || "pcs",
-            min_stock: Math.max(0, parseInt(card.querySelector("#pp-min").value, 10) || 0),
-            cost_price: Math.max(0, parseFloat(costEl.value) || 0),
-            market_price: Math.max(0, parseFloat(card.querySelector("#pp-market").value) || 0),
-            store_price: Math.max(0, parseFloat(storeEl.value) || 0),
-            stock: Math.max(0, parseInt(card.querySelector("#pp-stock").value, 10) || 0),
-            description: card.querySelector("#pp-desc").value.trim(),
-            image_data_uri: imageDataUri
-          });
-          closePopover();
-          flashSaved();
-          toast(`Added product "${name}"`, "good", true);
-          await window.App.reload();
-        } catch (err) { toast(err.message, "error"); }
+      dlg.querySelector("#mp-add-batch").onclick = () => {
+        const item = readCurrentForm();
+        if (!item) {
+          toast("Please enter a Product Name first.", "error");
+          nameEl.focus();
+          return;
+        }
+        batch.push(item);
+        renderBatch();
+        clearForm();
       };
-    }, 470);
+
+      dlg.querySelector("#mp-close").onclick = closeModal;
+      dlg.querySelector("#mp-cancel").onclick = closeModal;
+      nameEl.focus();
+
+      dlg.querySelector("#mp-save-all").onclick = async () => {
+        const pending = readCurrentForm();
+        if (pending) batch.push(pending);
+        if (!batch.length) {
+          toast("Add at least one product to stock up.", "error");
+          nameEl.focus();
+          return;
+        }
+
+        const btn = dlg.querySelector("#mp-save-all");
+        btn.disabled = true;
+        btn.textContent = "SAVING…";
+        try {
+          const savedItems = [];
+          for (const item of batch) {
+            const res = await window.Api.createProduct(item);
+            savedItems.push((res && res.product) ? res.product : item);
+          }
+          const invoiceData = {
+            shopName: state.settings.shop_name || "MY SHOP",
+            invoiceNo: `STK-${state.date.replace(/-/g, "")}-${Date.now().toString().slice(-4)}`,
+            date: state.date,
+            currency: state.settings.currency || "₹",
+            items: savedItems.map(p => ({
+              name: p.name,
+              sku: p.sku,
+              stock: p.stock,
+              store_price: p.store_price
+            }))
+          };
+          closeModal();
+          flashSaved();
+          toast(`Added ${savedItems.length} product(s) · Invoice ready!`, "good", true);
+          await window.App.reload();
+          openStockInvoiceModal(invoiceData);
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = "SAVE ALL & INVOICE";
+          toast(err.message, "error");
+        }
+      };
+    }, true);
   }
 
   window.ProductView = { render, openAddProductPopover };
