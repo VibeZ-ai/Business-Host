@@ -33,3 +33,4 @@
 
 # Ignore the entire data folder
 data/
+.vscode/
