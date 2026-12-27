@@ -2029,23 +2029,237 @@ button:disabled {
 
 .empty-state strong { color: var(--ink); font-size: 14px; }
 
+/* ---------- AI CHAT TAB (CLEAN FULL-WIDTH CHATBOX) ---------- */
+.ai-chat-shell {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.ai-chat-card {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 116px);
+  min-height: 380px;
+  width: 100%;
+}
+
+.ai-chat-header {
+  padding: 10px 14px;
+  flex-shrink: 0;
+}
+
+.ai-chat-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.ai-msg-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.ai-msg-row.user {
+  align-items: flex-end;
+}
+
+.ai-msg-bubble {
+  max-width: min(86%, 720px);
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-size: 12.5px;
+  line-height: 1.48;
+  word-break: break-word;
+  background: var(--bg-surface-2);
+  color: var(--ink);
+  border-left: 3px solid var(--accent);
+}
+
+.ai-msg-bubble.user {
+  background: var(--bg-dark-card);
+  color: var(--ink-on-dark);
+  border-left: 1px solid var(--border);
+}
+
+.ai-chip-bar {
+  padding: 6px 10px;
+  border-top: 1px solid var(--border-soft);
+  background: var(--bg-paper-2);
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  flex-shrink: 0;
+}
+
+.ai-chip {
+  height: 24px;
+  font-size: 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ai-chat-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  padding: 9px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-paper);
+  flex-shrink: 0;
+}
+
 /* ---------- RESPONSIVE ---------- */
 @media (max-width: 1100px) {
   .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .home-charts-grid, .news-panel, .manage-grid, .home-bottom-grid {
+  .home-charts-grid, .news-panel, .manage-grid, .home-bottom-grid, .sales-charts-grid {
     grid-template-columns: 1fr;
   }
   .calc-layout { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 780px) {
-  :root { --sidebar-w: 60px; }
-  .sidebar-header, .tab-label-wrap, .sidebar-footer, .tab-node { display: none; }
-  .tab-btn { justify-content: center; }
+  .app-shell {
+    height: 100dvh;
+    width: 100vw;
+    border-width: 0;
+  }
+
+  .window-bar {
+    height: 24px;
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .window-bar-center, #btn-toggle-sidebar, #btn-fullscreen { display: none; }
+  .win-meta { font-size: 9px; }
+
+  /* Two-row clean top header on mobile */
+  .top-bar {
+    height: auto;
+    padding: 6px;
+    gap: 6px;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "file actions"
+      "ticker ticker";
+  }
+  .file-menu-wrap { grid-area: file; }
+  .top-actions { grid-area: actions; justify-content: flex-end; gap: 4px; }
+  .ticker-bar { grid-area: ticker; min-width: 0; height: 28px; }
+  .file-btn { min-width: 0; padding: 0 9px; height: 30px; }
+  .top-btn { height: 30px; padding: 0 8px; font-size: 10px; }
   .btn-label-sm { display: none; }
-  .window-bar-center { display: none; }
-  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .news-form-row { grid-template-columns: 1fr; }
+  .account-btn { max-width: 140px; }
+  .account-text { overflow: hidden; text-overflow: ellipsis; max-width: 90px; display: inline-block; }
+
+  /* Full-width content with bottom thumb navigation bar */
+  .workspace-body {
+    flex-direction: column;
+    min-height: 0;
+  }
+  .main-panel {
+    order: 1;
+    width: 100%;
+    min-height: 0;
+    flex: 1;
+  }
+  .sidebar, .sidebar.collapsed {
+    order: 2;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto;
+    border-right: 0;
+    border-top: var(--border-w) solid var(--border-strong);
+    padding: 4px;
+    flex-direction: row;
+    align-items: center;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .sidebar-header, .sidebar-footer, .tab-node, .tab-sub { display: none !important; }
+  .sidebar-date-wrap { display: none !important; }
+  .tab-nav {
+    display: flex;
+    flex-direction: row;
+    gap: 4px;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0;
+  }
+  .tab-btn {
+    flex: 0 0 auto;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 10px;
+    min-width: 60px;
+    border-radius: var(--radius-sm);
+  }
+  .tab-label-wrap { display: flex !important; align-items: center; }
+  .tab-title { font-size: 9.5px; white-space: nowrap; }
+
+  .view-canvas { padding: 8px; }
+  .view-root { gap: 8px; }
+
+  /* Responsive grids, forms, and tables */
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .kpi-value { font-size: 17px; }
+  .form-grid-2, .news-form-row, .calc-row { grid-template-columns: 1fr; }
+  .toolbar { flex-wrap: wrap; gap: 6px; }
+  .table-scroll, .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* AI chat fits comfortably above bottom nav on mobile */
+  .ai-chat-card {
+    height: calc(100dvh - 178px);
+    min-height: 300px;
+  }
+  .ai-msg-bubble { max-width: 94%; font-size: 12px; }
+
+  /* Popovers, modals, and toasts fit phone width */
+  .popover-card {
+    left: 8px !important;
+    right: 8px !important;
+    top: 8px !important;
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 16px) !important;
+  }
+  .modal-backdrop { padding: 8px; }
+  .modal-dialog, .modal-dialog.wide {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: calc(100dvh - 16px);
+  }
+  .toast-stack {
+    left: 8px;
+    right: 8px;
+    bottom: 68px;
+  }
+  .toast {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+  }
+  .dropdown-menu {
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 90px);
+    overflow-y: auto;
+  }
+  .calc-key { height: 48px; font-size: 16px; }
 }
 
 /* ---------- PRINT ---------- */

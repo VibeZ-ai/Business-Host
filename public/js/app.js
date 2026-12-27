@@ -143,6 +143,7 @@
     if (!gate) return;
     if (state.user) { gate.hidden = true; gate.innerHTML = ""; return; }
     let mode = "login";
+    const isLocal = window.Api.getMode() !== "sqlite";
 
     function draw() {
       gate.hidden = false;
@@ -150,36 +151,39 @@
         <div class="modal-dialog" style="width:430px">
           <div class="receipt-header">
             <div>
-              <div class="micro-label" style="color:var(--ink-muted-dark)">ISOLATED PER-USER SQLITE WORKSPACE</div>
-              <div style="font-size:18px;font-weight:800;font-family:var(--font-mono)">${mode === "login" ? "Sign In to Your Database" : (mode === "google" ? "Continue with Google" : "Create Private Account")}</div>
+              <div class="micro-label" style="color:var(--ink-muted-dark)">${isLocal ? "PRIVATE BROWSER WORKSPACE" : "ISOLATED PER-USER SQLITE WORKSPACE"}</div>
+              <div style="font-size:18px;font-weight:800;font-family:var(--font-mono)">${mode === "login" ? "Sign In to Your Account" : (mode === "google" ? "Continue with Google" : "Create Private Account")}</div>
             </div>
             <span class="badge badge-accent">PRIVATE</span>
           </div>
-          <div style="padding:10px 14px 0;display:flex;gap:6px;align-items:center;justify-content:space-between">
+          <div style="padding:10px 14px 0;display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap">
             <div class="seg-group">
               <button type="button" class="seg-btn ${mode === "login" ? "active" : ""}" data-gm="login">LOGIN</button>
               <button type="button" class="seg-btn ${mode === "signup" ? "active" : ""}" data-gm="signup">SIGN UP</button>
             </div>
-            <button type="button" class="btn btn-sm" id="gate-google-btn" style="gap:6px;background:#fff;color:#1f2937;border-color:#9ca3af">
-              <svg viewBox="0 0 24 24" style="width:14px;height:14px"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.4H12v4.6h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.8-2.1-6.8-5H1.2v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.2 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.2a12 12 0 0 0 0 10.8l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.2 6.6l4 3.1c1-2.9 3.6-4.9 6.8-4.9z"/></svg>
-              Google
-            </button>
+            <div style="display:flex;gap:6px">
+              ${isLocal ? `<button type="button" class="btn btn-sm" id="gate-demo-btn">DEMO</button>` : ""}
+              <button type="button" class="btn btn-sm" id="gate-google-btn" style="gap:6px;background:#fff;color:#1f2937;border-color:#9ca3af">
+                <svg viewBox="0 0 24 24" style="width:14px;height:14px"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.4H12v4.6h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.8-2.1-6.8-5H1.2v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.2 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.2a12 12 0 0 0 0 10.8l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.2 6.6l4 3.1c1-2.9 3.6-4.9 6.8-4.9z"/></svg>
+                Google
+              </button>
+            </div>
           </div>
           <form id="gate-form">
             <div class="popover-body">
               ${mode === "google" ? `
                 <div class="field"><label>Google Email *</label><input class="input" id="gg-email" type="email" required placeholder="you@gmail.com" /></div>
                 <div class="field"><label>Display Name</label><input class="input" id="gg-name" placeholder="Your Name" /></div>
-                <div style="font-size:10.5px;color:var(--ink-muted)">Creates or opens a private SQLite database linked exclusively to your Google email. Configure an OAuth Client ID in Account → Settings for live Google Identity popups when online.</div>
+                <div style="font-size:10.5px;color:var(--ink-muted)">Creates or opens a private workspace linked exclusively to your email.</div>
               ` : `
                 ${mode === "signup" ? `
                   <div class="form-grid-2">
                     <div class="field"><label>Display Name *</label><input class="input" id="gt-disp" required placeholder="Your Name" /></div>
                     <div class="field"><label>Shop Name</label><input class="input" id="gt-shop" placeholder="My Store" /></div>
                   </div>` : ""}
-                <div class="field"><label>Unique Login ID *</label><input class="input" id="gt-user" required autocomplete="username" placeholder="Darkness" /></div>
-                <div class="field"><label>Password *</label><input class="input" id="gt-pass" type="password" required autocomplete="current-password" placeholder="••••••" /></div>
-                <div style="font-size:10.5px;color:var(--ink-muted)">Every account has its own completely isolated SQLite file. No two accounts can share the same login ID.</div>
+                <div class="field"><label>Unique Login ID *</label><input class="input" id="gt-user" required autocomplete="username" placeholder="${isLocal ? "demo" : "Darkness"}" /></div>
+                <div class="field"><label>Password *</label><input class="input" id="gt-pass" type="password" required autocomplete="current-password" placeholder="${isLocal ? "demo" : "••••••"}" /></div>
+                <div style="font-size:10.5px;color:var(--ink-muted)">${isLocal ? "Each account has its own isolated data inside this browser. Default demo login: <strong>demo</strong> / <strong>demo</strong>." : "Every account has its own completely isolated SQLite file. No two accounts can share the same login ID."}</div>
               `}
             </div>
             <div class="popover-foot">
@@ -190,6 +194,13 @@
         </div>
       `;
       gate.querySelectorAll("[data-gm]").forEach(b => b.onclick = () => { mode = b.dataset.gm; draw(); });
+      const dBtn = gate.querySelector("#gate-demo-btn");
+      if (dBtn) dBtn.onclick = async () => {
+        await window.Api.loginDemo();
+        gate.hidden = true;
+        toast("Opened Demo workspace", "good");
+        await reload(true);
+      };
       const gBtn = gate.querySelector("#gate-google-btn");
       if (gBtn) gBtn.onclick = () => { mode = "google"; draw(); };
       const gb = gate.querySelector("#gg-back");
@@ -236,7 +247,7 @@
       state.today = data.today || state.today;
       state.user = data.user || null;
 
-      if (window.Api.getMode() === "sqlite" && (data.authenticated === false || !state.user)) {
+      if (data.authenticated === false || !state.user) {
         updateChrome();
         renderAuthGate();
         return;
