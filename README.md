@@ -2,7 +2,19 @@
 
 A fast, zero-install, **100% offline** business management website designed after your wireframe layout and reference drafting-ledger theme video.
 
-## How to Run (Zero Installs Needed on Windows 10/11)
+## Live Demo & GitHub Pages Deployment
+
+This repository includes a ready-to-use GitHub Actions workflow at **[.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml)** that deploys the `public/` folder to **GitHub Pages**.
+
+1. Push your changes to the `main` branch.
+2. Open your repository on GitHub → **Settings** → **Pages**.
+3. Under **Build and deployment** → **Source**, select **GitHub Actions**.
+4. After the workflow finishes, your live link will be available at:  
+   **`https://vibez-ai.github.io/Business-Host/`**
+
+> When hosted on GitHub Pages (without the local Windows server), the app automatically runs in **Browser Local Mode** using `localStorage` with built-in client-side CSV/JSON export, JSON import, undo/redo, and basic local AI commands. Run `start.bat` locally whenever you want the full multi-user SQLite (`winsqlite3.dll`) + Python/Gemini backend.
+
+## How to Run Locally (Zero Installs Needed on Windows 10/11)
 
 1. Double-click **[start.bat](start.bat)** inside this folder.
 2. It starts the local server (`server.ps1`) powered by **Windows' built-in SQLite 3 database (`winsqlite3.dll`)** and opens the app in your browser at `http://127.0.0.1:8080/`.

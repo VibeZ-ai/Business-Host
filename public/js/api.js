@@ -60,7 +60,7 @@
       ],
       adjustments: [],
       news: [
-        { id: 1, tag: "NOTE", message: "Running in Browser Local Cache mode — run start.bat for full SQLite database storage!", is_pinned: 1, is_done: 0 }
+        { id: 1, tag: "NOTE", message: "Running in Browser Local Mode (GitHub Pages / offline) — all changes auto-save in this browser!", is_pinned: 1, is_done: 0 }
       ],
       calc_history: [],
       undo: [],
@@ -124,8 +124,10 @@
       topMap.set(s.product_id, cur);
     }
     return {
-      ok: true, engine: "Browser Cache (Fallback)", sqliteVersion: "localStorage", dbPath: "Browser localStorage",
-      today: localDateStr(new Date()), date, user: db.user, settings: db.settings,
+      ok: true, engine: "Browser Cache (Local Mode)", sqliteVersion: "localStorage", dbPath: "Browser localStorage",
+      today: localDateStr(new Date()), date,
+      user: db.user || { username: "local", display_name: "Demo User", shop_name: db.settings.shop_name || "ASHBORN RETAIL", role: "user" },
+      settings: db.settings,
       products: db.products, sales, adjustments, news: db.news, calc_history: db.calc_history,
       undo_state: {
         canUndo: db.undo.length > 0, undoLabel: db.undo.length ? db.undo[db.undo.length - 1].label : "",
@@ -153,11 +155,9 @@
         mode = "sqlite";
         return data;
       } catch (err) {
-        if (!window.location.protocol.startsWith("http")) {
-          mode = "local";
-          return hydrateLocal(loadLocalDb(), date);
-        }
-        throw err;
+        // Gracefully fall back to browser localStorage on file:// or static hosts (e.g. GitHub Pages)
+        mode = "local";
+        return hydrateLocal(loadLocalDb(), date);
       }
     },
 
@@ -312,6 +312,13 @@
       return { ok: true };
     },
     async updateProfile(payload) {
+      if (mode !== "sqlite") {
+        const db = loadLocalDb();
+        db.user = Object.assign({ username: "local", role: "user" }, db.user || {}, payload);
+        if (payload.shop_name) db.settings.shop_name = payload.shop_name;
+        saveLocalDb(db);
+        return { ok: true, user: db.user };
+      }
       return req("PUT", "/api/auth/profile", payload);
     },
     async googleLogin(payload) {
@@ -326,20 +333,98 @@
       return req("PUT", "/api/config/google", { google_client_id: clientId });
     },
     async aiChat(message, apiKey) {
-      return req("POST", "/api/ai/chat", { message, api_key: apiKey || "" });
+      if (mode === "sqlite") return req("POST", "/api/ai/chat", { message, api_key: apiKey || "" });
+      const db = loadLocalDb();
+      const q = String(message || "").trim();
+      const lower = q.toLowerCase();
+      const cur = (db.settings && db.settings.currency) || "₹";
+      const today = localDateStr(new Date());
+      const todaySales = db.sales.filter(s => s.sale_date === today);
+      const rev = todaySales.reduce((a, s) => a + s.quantity * s.unit_sale_price, 0);
+      const cost = todaySales.reduce((a, s) => a + s.quantity * s.cost_price_snapshot, 0);
+      const prof = rev - cost;
+
+      if (lower.startsWith("post:")) {
+        const msg = q.slice(5).trim();
+        if (msg) {
+          snapLocal(db, "AI Post Note");
+          db.news.unshift({ id: ++db.nextId, tag: "NEWS", message: msg, is_pinned: 1, is_done: 0 });
+          saveLocalDb(db);
+          return { ok: true, engine: "local-ai", mutated: true, reply: `Pinned to ticker: **${msg}**` };
+        }
+      }
+      if (lower.includes("low stock")) {
+        const low = db.products.filter(p => p.stock <= p.min_stock);
+        if (!low.length) return { ok: true, engine: "local-ai", reply: "All products are well stocked!" };
+        return { ok: true, engine: "local-ai", reply: "**Low Stock Items:**\n" + low.map(p => `• ${p.name} — **${p.stock}** left (min ${p.min_stock})`).join("\n") };
+      }
+      if (lower.includes("summar") || lower.includes("today")) {
+        return { ok: true, engine: "local-ai", reply: `**Today (${today}):**\n• Entries: ${todaySales.length}\n• Revenue: **${cur}${rev.toFixed(2)}**\n• Cost: ${cur}${cost.toFixed(2)}\n• Profit: **${cur}${prof.toFixed(2)}**\n• Products in catalog: ${db.products.length}` };
+      }
+      if (lower.includes("newsletter") || lower.includes("draft")) {
+        const top = db.products.slice(0, 3).map(p => `• ${p.name} — ${cur}${p.store_price}`).join("\n");
+        return { ok: true, engine: "local-ai", reply: `**Draft Newsletter (${db.settings.shop_name || "Store"}):**\nFresh picks available today:\n${top}\nVisit us for exclusive in-store deals!` };
+      }
+      if (lower.includes("forecast")) {
+        return { ok: true, engine: "local-ai", reply: `At today's pace (**${cur}${rev.toFixed(2)}/day**), projected 7-day revenue is **${cur}${(rev * 7).toFixed(2)}** with ~**${cur}${(prof * 7).toFixed(2)}** profit.\n\n*(Run \`start.bat\` with Python for full NumPy/Pandas/Gemini regression forecasting.)*` };
+      }
+      return {
+        ok: true,
+        engine: "local-ai",
+        reply: "You're running in **Browser Local Mode** (GitHub Pages). I can answer:\n• `summarize today`\n• `show low stock`\n• `forecast next week`\n• `draft newsletter`\n• `post: Your ticker message`\n\nFor full SQLite + Python/NumPy/Gemini AI commands, run `start.bat` locally."
+      };
+    },
+
+    exportLocalData(type) {
+      const db = loadLocalDb();
+      if (type === "sales") {
+        const headers = ["id", "sale_date", "product_id", "quantity", "cost_price_snapshot", "regular_price_snapshot", "unit_sale_price", "is_bargain", "note"];
+        const rows = db.sales.map(s => headers.map(h => JSON.stringify(s[h] ?? "")).join(","));
+        return { filename: "sales-export.csv", mime: "text/csv;charset=utf-8", content: [headers.join(","), ...rows].join("\n") };
+      }
+      if (type === "products") {
+        const headers = ["id", "sku", "name", "category", "unit", "cost_price", "market_price", "store_price", "stock", "min_stock", "description"];
+        const rows = db.products.map(p => headers.map(h => JSON.stringify(p[h] ?? "")).join(","));
+        return { filename: "products-export.csv", mime: "text/csv;charset=utf-8", content: [headers.join(","), ...rows].join("\n") };
+      }
+      return { filename: "business-ledger-backup.json", mime: "application/json;charset=utf-8", content: JSON.stringify(db, null, 2) };
     },
 
     async backupDb() {
-      if (mode !== "sqlite") throw new Error("Run start.bat (SQLite server) to save a .db backup.");
+      if (mode !== "sqlite") throw new Error("Use 'Export Full JSON Backup' in browser mode (SQLite .db requires start.bat).");
       return req("POST", "/api/backup", {});
     },
     async importJson(obj) {
-      if (mode !== "sqlite") throw new Error("Run start.bat (SQLite server) to import backups.");
-      return req("POST", "/api/import/json", obj);
+      if (mode === "sqlite") return req("POST", "/api/import/json", obj);
+      const db = loadLocalDb();
+      if (Array.isArray(obj.products)) db.products = obj.products;
+      if (Array.isArray(obj.sales)) db.sales = obj.sales;
+      if (Array.isArray(obj.adjustments)) db.adjustments = obj.adjustments;
+      if (Array.isArray(obj.news)) db.news = obj.news;
+      if (Array.isArray(obj.calc_history)) db.calc_history = obj.calc_history;
+      if (obj.settings && typeof obj.settings === "object") db.settings = Object.assign({}, db.settings, obj.settings);
+      saveLocalDb(db);
+      return { ok: true };
     },
     async resetData(resetMode) {
       if (mode === "sqlite") return req("POST", "/api/reset", { mode: resetMode });
-      localStorage.removeItem(FALLBACK_KEY);
+      if (resetMode === "empty") {
+        const cur = loadLocalDb();
+        saveLocalDb({
+          nextId: 1,
+          settings: cur.settings,
+          user: cur.user,
+          products: [],
+          sales: [],
+          adjustments: [],
+          news: [],
+          calc_history: [],
+          undo: [],
+          redo: []
+        });
+      } else {
+        localStorage.removeItem(FALLBACK_KEY);
+      }
       return hydrateLocal(loadLocalDb(), localDateStr(new Date()));
     },
     downloadUrl(path) {

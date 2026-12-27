@@ -74,7 +74,7 @@
     const dbText = document.getElementById("db-pill-text");
     const dot = document.querySelector("#db-pill .status-dot");
     const isSqlite = window.Api.getMode() === "sqlite";
-    if (dbText) dbText.textContent = isSqlite ? `SQLITE ${state.sqliteVersion || ""} · LIVE` : "LOCAL CACHE (RUN START.BAT FOR SQLITE)";
+    if (dbText) dbText.textContent = isSqlite ? `SQLITE ${state.sqliteVersion || ""} · LIVE` : "LOCAL MODE · BROWSER STORAGE";
     if (dot) dot.classList.toggle("warn", !isSqlite);
 
     // Undo / Redo buttons
@@ -115,7 +115,8 @@
 
     // Date input
     document.getElementById("active-date-input").value = state.date;
-    document.getElementById("window-url-label").textContent = `offline://business-ledger/${state.activeTab}?date=${state.date}`;
+    const scheme = window.Api.getMode() === "sqlite" ? "offline" : "local";
+    document.getElementById("window-url-label").textContent = `${scheme}://business-ledger/${state.activeTab}?date=${state.date}`;
 
     updateTicker();
     applyThemeSettings();
@@ -235,7 +236,7 @@
       state.today = data.today || state.today;
       state.user = data.user || null;
 
-      if (data.authenticated === false || !state.user) {
+      if (window.Api.getMode() === "sqlite" && (data.authenticated === false || !state.user)) {
         updateChrome();
         renderAuthGate();
         return;
@@ -517,9 +518,25 @@
           try { const r = await window.Api.backupDb(); toast(`Backup saved: ${r.file}`, "good"); }
           catch (err) { toast(err.message, "error"); }
         }
-        else if (act === "export-sales-csv") window.open(window.Api.downloadUrl("/api/export/csv?type=sales"), "_blank");
-        else if (act === "export-products-csv") window.open(window.Api.downloadUrl("/api/export/csv?type=products"), "_blank");
-        else if (act === "export-json") window.open(window.Api.downloadUrl("/api/export/json"), "_blank");
+        else if (act === "export-sales-csv" || act === "export-products-csv" || act === "export-json") {
+          const kind = act === "export-sales-csv" ? "sales" : (act === "export-products-csv" ? "products" : "json");
+          if (window.Api.getMode() === "sqlite") {
+            const path = kind === "json" ? "/api/export/json" : `/api/export/csv?type=${kind}`;
+            window.open(window.Api.downloadUrl(path), "_blank");
+          } else {
+            const exp = window.Api.exportLocalData(kind);
+            const blob = new Blob([exp.content], { type: exp.mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = exp.filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            toast(`Downloaded ${exp.filename}`, "good");
+          }
+        }
         else if (act === "import-json") importInp.click();
         else if (act === "print") window.print();
         else if (act === "reset-demo") {
