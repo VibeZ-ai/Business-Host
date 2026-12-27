@@ -2262,16 +2262,23 @@ button:disabled {
   .calc-key { height: 48px; font-size: 16px; }
 }
 
-/* ---------- PRINT ---------- */
+/* ---------- PRINT (76mm x 80mm B&W Thermal Receipt) ---------- */
+@page {
+  size: 76mm 80mm;
+  margin: 2mm;
+}
 @media print {
   .window-bar, .top-bar, .sidebar, .context-bar, .toast-stack, .no-print {
     display: none !important;
   }
   html, body, .app-shell, .workspace-body, .main-panel, .view-canvas {
+    width: 72mm !important;
     height: auto !important;
     overflow: visible !important;
     background: #fff !important;
+    color: #000 !important;
     border: 0 !important;
+    filter: grayscale(100%) contrast(160%);
   }
   .view-canvas { padding: 0 !important; }
 }

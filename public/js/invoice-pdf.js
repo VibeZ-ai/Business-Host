@@ -1,15 +1,21 @@
 /* =====================================================================
-   Zero-dependency offline PDF 1.4 Invoice Generator
-   Generates valid, downloadable PDF files directly in the browser.
+   Zero-dependency offline PDF 1.4 Thermal Receipt Generator
+   Strict Black & White Thermal Paper format: 76mm x 80mm (215.43 x 226.77 pt)
    Supports:
-     1) Sale Invoice (Shop name, customer, items, qty, selling price, total)
-     2) Product Stock-Up Invoice (Product, Opening Stock Qty, SKU No., Single Item Price)
+     1) Sale Invoice Thermal Receipt
+     2) Product Stock-Up Thermal Receipt
    ===================================================================== */
 (function () {
+  // 1 mm = 2.83464567 pt
+  const MM = 2.83464567;
+  const THERMAL_W = +(76 * MM).toFixed(2); // 215.43 pt
+  const THERMAL_H = +(80 * MM).toFixed(2); // 226.77 pt
+  const MARGIN_X = 10;
+  const MARGIN_Y = 10;
+
   function sanitizePdfText(str) {
-    // Standard PDF Helvetica uses WinAnsiEncoding; replace ₹ (not in WinAnsi) with Rs.
     return String(str ?? "")
-      .replace(/₹/g, "Rs. ")
+      .replace(/₹/g, "Rs.")
       .replace(/−/g, "-")
       .replace(/×/g, "x")
       .replace(/[“”]/g, '"')
@@ -29,28 +35,20 @@
   function fmtPdfMoney(val, currency) {
     const n = Number(val || 0);
     const cur = sanitizePdfText(currency || "Rs.").trim();
-    const prefix = cur ? (cur + (cur.endsWith(".") ? " " : " ")) : "";
-    const abs = Math.abs(n);
-    const s = abs.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    return (n < 0 ? "-" : "") + prefix + s;
+    const abs = Math.abs(n).toFixed(2);
+    return (n < 0 ? "-" : "") + (cur ? cur + " " : "") + abs;
   }
 
-  // Approximate Helvetica character width ratio for right/center alignment
   function approxTextWidth(str, fontSize, isBold) {
     const s = sanitizePdfText(str);
     const avg = isBold ? 0.56 : 0.52;
     let w = 0;
     for (let i = 0; i < s.length; i++) {
       const ch = s[i];
-      if (ch === "i" || ch === "l" || ch === "I" || ch === "." || ch === "," || ch === " " || ch === ":") {
-        w += 0.28 * fontSize;
-      } else if (ch === "W" || ch === "M" || ch === "w" || ch === "m") {
-        w += 0.82 * fontSize;
-      } else if (ch >= "A" && ch <= "Z") {
-        w += 0.68 * fontSize;
-      } else {
-        w += avg * fontSize;
-      }
+      if ("ilI., :;|!".includes(ch)) w += 0.28 * fontSize;
+      else if ("WMwm".includes(ch)) w += 0.80 * fontSize;
+      else if (ch >= "A" && ch <= "Z") w += 0.65 * fontSize;
+      else w += avg * fontSize;
     }
     return w;
   }
@@ -58,24 +56,17 @@
   function truncateToWidth(str, maxWidth, fontSize, isBold) {
     let s = sanitizePdfText(str);
     if (approxTextWidth(s, fontSize, isBold) <= maxWidth) return s;
-    while (s.length > 3 && approxTextWidth(s + "...", fontSize, isBold) > maxWidth) {
+    while (s.length > 2 && approxTextWidth(s + "..", fontSize, isBold) > maxWidth) {
       s = s.slice(0, -1);
     }
-    return s + "...";
+    return s + "..";
   }
 
   function buildPdfBytes(contentStreams, pageW, pageH) {
-    // Build PDF 1.4 objects:
-    // 1: Catalog, 2: Pages, 3: Helvetica, 4: Helvetica-Bold
-    // For each page: Page obj + Content stream obj
     const objs = [];
-    const addObj = (body) => {
-      objs.push(body);
-      return objs.length; // 1-based object id
-    };
-
+    const addObj = (body) => { objs.push(body); return objs.length; };
     const pageIds = [];
-    // Reserve ids 1..4
+
     objs.push(""); // 1 Catalog
     objs.push(""); // 2 Pages
     objs.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"); // 3
@@ -83,9 +74,7 @@
 
     for (const stream of contentStreams) {
       const streamBytes = new TextEncoder().encode(stream);
-      const contentId = addObj(
-        `<< /Length ${streamBytes.length} >>\nstream\n${stream}\nendstream`
-      );
+      const contentId = addObj(`<< /Length ${streamBytes.length} >>\nstream\n${stream}\nendstream`);
       const pageId = addObj(
         `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] ` +
         `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`
@@ -128,106 +117,94 @@
     }, 800);
   }
 
-  /* Helper class to draw cleanly on an A4 page (595.28 x 841.89 pt) */
-  function createPageWriter() {
-    const PAGE_W = 595;
-    const PAGE_H = 842;
-    const MARGIN = 40;
+  /* Pure Black & White 76mm x 80mm Thermal Receipt Writer */
+  function createThermalPage() {
     const cmds = [];
+    // Pure white paper background
+    cmds.push(`q 1 1 1 rg 0 0 ${THERMAL_W} ${THERMAL_H} re f Q`);
 
-    function rgb(r, g, b) { return `${(r / 255).toFixed(3)} ${(g / 255).toFixed(3)} ${(b / 255).toFixed(3)}`; }
-    function fillRect(x, yTop, w, h, r, g, b) {
-      const y = PAGE_H - yTop - h;
-      cmds.push(`q ${rgb(r, g, b)} rg ${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f Q`);
+    function solidLine(yTop, lw) {
+      const y = THERMAL_H - yTop;
+      cmds.push(`q ${(lw || 0.7).toFixed(2)} w 0 0 0 RG ${MARGIN_X} ${y.toFixed(2)} m ${THERMAL_W - MARGIN_X} ${y.toFixed(2)} l S Q`);
     }
-    function strokeLine(x1, yTop1, x2, yTop2, lw, r, g, b) {
-      const y1 = PAGE_H - yTop1;
-      const y2 = PAGE_H - yTop2;
-      cmds.push(`q ${lw.toFixed(2)} w ${rgb(r, g, b)} RG ${x1.toFixed(2)} ${y1.toFixed(2)} m ${x2.toFixed(2)} ${y2.toFixed(2)} l S Q`);
+    function dashedLine(yTop) {
+      const y = THERMAL_H - yTop;
+      cmds.push(`q 0.5 w [2 2] 0 d 0 0 0 RG ${MARGIN_X} ${y.toFixed(2)} m ${THERMAL_W - MARGIN_X} ${y.toFixed(2)} l S Q`);
     }
-    function text(str, x, yTop, size, bold, colorRgb) {
-      const y = PAGE_H - yTop;
+    function text(str, x, yTop, size, bold) {
+      const y = THERMAL_H - yTop;
       const font = bold ? "/F2" : "/F1";
-      const [r, g, b] = colorRgb || [20, 22, 20];
-      cmds.push(`BT ${font} ${size} Tf ${rgb(r, g, b)} rg 1 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)} Tm (${escapePdfString(str)}) Tj ET`);
+      cmds.push(`BT ${font} ${size} Tf 0 0 0 rg 1 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)} Tm (${escapePdfString(str)}) Tj ET`);
     }
-    function textRight(str, xRight, yTop, size, bold, colorRgb) {
-      const w = approxTextWidth(str, size, bold);
-      text(str, xRight - w, yTop, size, bold, colorRgb);
+    function textRight(str, xRight, yTop, size, bold) {
+      text(str, xRight - approxTextWidth(str, size, bold), yTop, size, bold);
     }
-    function textCenter(str, xCenter, yTop, size, bold, colorRgb) {
-      const w = approxTextWidth(str, size, bold);
-      text(str, xCenter - w / 2, yTop, size, bold, colorRgb);
+    function textCenter(str, yTop, size, bold) {
+      text(str, (THERMAL_W - approxTextWidth(str, size, bold)) / 2, yTop, size, bold);
     }
 
     return {
-      PAGE_W, PAGE_H, MARGIN,
-      CONTENT_W: PAGE_W - MARGIN * 2,
-      fillRect, strokeLine, text, textRight, textCenter,
+      W: THERMAL_W,
+      H: THERMAL_H,
+      L: MARGIN_X,
+      R: THERMAL_W - MARGIN_X,
+      solidLine, dashedLine, text, textRight, textCenter,
       toString: () => cmds.join("\n")
     };
   }
 
   /* =====================================================================
-     1) SALE INVOICE PDF (Customer Invoice)
-     Shows: Shop Name, Invoice #, Date, Customer Name (if provided),
-            Items (Product, SKU, Qty, Selling Price, Line Total), Grand Total
+     1) SALE INVOICE — Black & White Thermal Receipt (76mm x 80mm)
      ===================================================================== */
   function downloadSaleInvoicePdf(data) {
     const shopName = sanitizePdfText(data.shopName || "MY SHOP").toUpperCase();
     const invoiceNo = data.invoiceNo || ("INV-" + Date.now().toString().slice(-6));
     const dateStr = data.date || "";
-    const customer = sanitizePdfText(data.customer || "Walk-in Customer");
+    const customer = sanitizePdfText(data.customer || "Walk-in");
     const currency = data.currency || "₹";
     const items = data.items || [];
 
     const streams = [];
-    let p = createPageWriter();
-    let y = 0;
+    let p = createThermalPage();
+    let y = MARGIN_Y + 8;
 
-    function drawHeader(isContinuation) {
-      // Dark header band
-      p.fillRect(0, 0, p.PAGE_W, isContinuation ? 54 : 96, 18, 22, 18);
-      // Acid green accent strip
-      p.fillRect(0, isContinuation ? 54 : 96, p.PAGE_W, 4, 215, 242, 50);
-
-      p.text(shopName, p.MARGIN, isContinuation ? 32 : 42, isContinuation ? 15 : 22, true, [245, 247, 242]);
-      if (!isContinuation) {
-        p.text("SALES INVOICE", p.MARGIN, 66, 11, true, [215, 242, 50]);
-        p.textRight(`Invoice #: ${invoiceNo}`, p.PAGE_W - p.MARGIN, 38, 10, true, [245, 247, 242]);
-        p.textRight(`Date: ${dateStr}`, p.PAGE_W - p.MARGIN, 56, 10, false, [205, 210, 200]);
-        p.textRight(`Customer: ${customer}`, p.PAGE_W - p.MARGIN, 74, 10, false, [205, 210, 200]);
-        y = 128;
-      } else {
-        p.textRight(`Invoice #: ${invoiceNo} (cont.)`, p.PAGE_W - p.MARGIN, 32, 10, false, [205, 210, 200]);
-        y = 84;
+    function drawHeader(cont) {
+      p.textCenter(truncateToWidth(shopName, p.R - p.L, 10, true), y, 10, true);
+      y += 11;
+      p.textCenter(cont ? "SALES RECEIPT (CONT.)" : "SALES RECEIPT", y, 7.5, true);
+      y += 7;
+      p.solidLine(y, 0.8);
+      y += 9;
+      if (!cont) {
+        p.text(`Inv: ${truncateToWidth(invoiceNo, 95, 6.8, false)}`, p.L, y, 6.8, false);
+        p.textRight(`${dateStr}`, p.R, y, 6.8, false);
+        y += 9;
+        p.text(`Cust: ${truncateToWidth(customer, p.R - p.L - 25, 6.8, false)}`, p.L, y, 6.8, false);
+        y += 6;
+        p.dashedLine(y);
+        y += 9;
       }
-    }
-
-    function drawTableHeader() {
-      p.fillRect(p.MARGIN, y, p.CONTENT_W, 24, 30, 34, 30);
-      const ty = y + 16;
-      p.text("#", p.MARGIN + 8, ty, 9, true, [215, 242, 50]);
-      p.text("PRODUCT", p.MARGIN + 32, ty, 9, true, [215, 242, 50]);
-      p.text("SKU", p.MARGIN + 250, ty, 9, true, [215, 242, 50]);
-      p.textCenter("QTY", p.MARGIN + 345, ty, 9, true, [215, 242, 50]);
-      p.textRight("SELLING PRICE", p.MARGIN + 430, ty, 9, true, [215, 242, 50]);
-      p.textRight("AMOUNT", p.PAGE_W - p.MARGIN - 8, ty, 9, true, [215, 242, 50]);
-      y += 24;
+      // Columns
+      p.text("ITEM", p.L, y, 6.8, true);
+      p.textRight("QTY", p.R - 74, y, 6.8, true);
+      p.textRight("RATE", p.R - 39, y, 6.8, true);
+      p.textRight("AMT", p.R, y, 6.8, true);
+      y += 4;
+      p.solidLine(y, 0.5);
+      y += 9;
     }
 
     drawHeader(false);
-    drawTableHeader();
 
     let totalQty = 0;
     let grandTotal = 0;
 
-    items.forEach((it, idx) => {
-      if (y > p.PAGE_H - 120) {
+    items.forEach((it) => {
+      if (y > p.H - 46) {
         streams.push(p.toString());
-        p = createPageWriter();
+        p = createThermalPage();
+        y = MARGIN_Y + 8;
         drawHeader(true);
-        drawTableHeader();
       }
       const qty = Number(it.quantity || 0);
       const price = Number(it.unit_sale_price || 0);
@@ -235,52 +212,34 @@
       totalQty += qty;
       grandTotal += lineTotal;
 
-      if (idx % 2 === 1) {
-        p.fillRect(p.MARGIN, y, p.CONTENT_W, 24, 246, 247, 244);
-      }
-      p.strokeLine(p.MARGIN, y + 24, p.PAGE_W - p.MARGIN, y + 24, 0.5, 215, 218, 212);
-
-      const ty = y + 16;
-      const prodName = truncateToWidth(it.product_name || "Item", 206, 9.5, true);
-      const sku = truncateToWidth(it.product_sku || "-", 72, 8.5, false);
-
-      p.text(String(idx + 1), p.MARGIN + 8, ty, 9, false, [90, 95, 90]);
-      p.text(prodName, p.MARGIN + 32, ty, 9.5, true, [20, 22, 20]);
-      p.text(sku, p.MARGIN + 250, ty, 8.5, false, [85, 90, 85]);
-      p.textCenter(String(qty), p.MARGIN + 345, ty, 9.5, false, [20, 22, 20]);
-      p.textRight(fmtPdfMoney(price, currency), p.MARGIN + 430, ty, 9, false, [20, 22, 20]);
-      p.textRight(fmtPdfMoney(lineTotal, currency), p.PAGE_W - p.MARGIN - 8, ty, 9.5, true, [20, 22, 20]);
-      y += 24;
+      const name = truncateToWidth(it.product_name || "Item", 96, 6.8, false);
+      p.text(name, p.L, y, 6.8, false);
+      p.textRight(String(qty), p.R - 74, y, 6.8, false);
+      p.textRight(price.toFixed(0), p.R - 39, y, 6.8, false);
+      p.textRight(lineTotal.toFixed(2), p.R, y, 6.8, true);
+      y += 10;
     });
 
-    // Totals block
-    y += 18;
-    const boxW = 230;
-    const boxX = p.PAGE_W - p.MARGIN - boxW;
-    p.fillRect(boxX, y, boxW, 24, 242, 244, 238);
-    p.text("Total Quantity:", boxX + 10, y + 16, 9.5, false, [60, 65, 60]);
-    p.textRight(`${totalQty} unit(s)`, boxX + boxW - 10, y + 16, 9.5, true, [20, 22, 20]);
-    y += 24;
-
-    p.fillRect(boxX, y, boxW, 32, 18, 22, 18);
-    p.text("GRAND TOTAL", boxX + 10, y + 20, 10.5, true, [215, 242, 50]);
-    p.textRight(fmtPdfMoney(grandTotal, currency), boxX + boxW - 10, y + 20, 11.5, true, [255, 255, 255]);
-    y += 50;
-
-    // Footer
-    p.strokeLine(p.MARGIN, p.PAGE_H - 52, p.PAGE_W - p.MARGIN, p.PAGE_H - 52, 0.5, 200, 204, 198);
-    p.text(`Thank you for shopping with ${shopName}!`, p.MARGIN, p.PAGE_H - 36, 9, true, [60, 65, 60]);
-    p.textRight(`Generated on ${new Date().toLocaleString()}`, p.PAGE_W - p.MARGIN, p.PAGE_H - 36, 8, false, [120, 125, 120]);
+    p.dashedLine(y - 3);
+    y += 7;
+    p.text(`Total Qty: ${totalQty}`, p.L, y, 7, false);
+    y += 9;
+    p.solidLine(y - 5, 0.9);
+    p.text("TOTAL", p.L, y + 3, 9, true);
+    p.textRight(fmtPdfMoney(grandTotal, currency), p.R, y + 3, 9, true);
+    y += 10;
+    p.solidLine(y, 0.9);
+    y += 11;
+    p.textCenter("THANK YOU!", y, 7.2, true);
 
     streams.push(p.toString());
-    const bytes = buildPdfBytes(streams, p.PAGE_W, p.PAGE_H);
+    const bytes = buildPdfBytes(streams, THERMAL_W, THERMAL_H);
     const safeName = invoiceNo.replace(/[^a-zA-Z0-9_-]/g, "_");
-    triggerDownload(bytes, `${safeName}.pdf`);
+    triggerDownload(bytes, `${safeName}_thermal_76x80.pdf`);
   }
 
   /* =====================================================================
-     2) PRODUCT STOCK-UP INVOICE PDF
-     Shows ONLY: Product, Opening Stock Quantity, SKU No., Single Item Price
+     2) STOCK-UP INVOICE — Black & White Thermal Receipt (76mm x 80mm)
      ===================================================================== */
   function downloadStockInvoicePdf(data) {
     const shopName = sanitizePdfText(data.shopName || "MY SHOP").toUpperCase();
@@ -290,71 +249,61 @@
     const items = data.items || [];
 
     const streams = [];
-    let p = createPageWriter();
-    let y = 0;
+    let p = createThermalPage();
+    let y = MARGIN_Y + 8;
 
-    function drawHeader(isContinuation) {
-      p.fillRect(0, 0, p.PAGE_W, isContinuation ? 54 : 86, 18, 22, 18);
-      p.fillRect(0, isContinuation ? 54 : 86, p.PAGE_W, 4, 215, 242, 50);
-
-      p.text(shopName, p.MARGIN, isContinuation ? 32 : 40, isContinuation ? 15 : 21, true, [245, 247, 242]);
-      if (!isContinuation) {
-        p.text("STOCK-UP INVOICE", p.MARGIN, 63, 11, true, [215, 242, 50]);
-        p.textRight(`Invoice #: ${invoiceNo}`, p.PAGE_W - p.MARGIN, 38, 10, true, [245, 247, 242]);
-        p.textRight(`Date: ${dateStr}`, p.PAGE_W - p.MARGIN, 56, 10, false, [205, 210, 200]);
-        y = 116;
-      } else {
-        p.textRight(`Invoice #: ${invoiceNo} (cont.)`, p.PAGE_W - p.MARGIN, 32, 10, false, [205, 210, 200]);
-        y = 84;
+    function drawHeader(cont) {
+      p.textCenter(truncateToWidth(shopName, p.R - p.L, 10, true), y, 10, true);
+      y += 11;
+      p.textCenter(cont ? "STOCK SLIP (CONT.)" : "STOCK-UP SLIP", y, 7.5, true);
+      y += 7;
+      p.solidLine(y, 0.8);
+      y += 9;
+      if (!cont) {
+        p.text(`Ref: ${truncateToWidth(invoiceNo, 95, 6.8, false)}`, p.L, y, 6.8, false);
+        p.textRight(`${dateStr}`, p.R, y, 6.8, false);
+        y += 6;
+        p.dashedLine(y);
+        y += 9;
       }
-    }
-
-    function drawTableHeader() {
-      p.fillRect(p.MARGIN, y, p.CONTENT_W, 26, 30, 34, 30);
-      const ty = y + 17;
-      p.text("PRODUCT", p.MARGIN + 10, ty, 9.5, true, [215, 242, 50]);
-      p.text("SKU NO.", p.MARGIN + 235, ty, 9.5, true, [215, 242, 50]);
-      p.textCenter("OPENING STOCK QTY", p.MARGIN + 365, ty, 9.5, true, [215, 242, 50]);
-      p.textRight("SINGLE ITEM PRICE", p.PAGE_W - p.MARGIN - 10, ty, 9.5, true, [215, 242, 50]);
-      y += 26;
+      p.text("PRODUCT", p.L, y, 6.8, true);
+      p.textRight("SKU", p.R - 64, y, 6.8, true);
+      p.textRight("QTY", p.R - 40, y, 6.8, true);
+      p.textRight("PRICE", p.R, y, 6.8, true);
+      y += 4;
+      p.solidLine(y, 0.5);
+      y += 9;
     }
 
     drawHeader(false);
-    drawTableHeader();
 
-    items.forEach((it, idx) => {
-      if (y > p.PAGE_H - 90) {
+    items.forEach((it) => {
+      if (y > p.H - 30) {
         streams.push(p.toString());
-        p = createPageWriter();
+        p = createThermalPage();
+        y = MARGIN_Y + 8;
         drawHeader(true);
-        drawTableHeader();
       }
-      if (idx % 2 === 1) {
-        p.fillRect(p.MARGIN, y, p.CONTENT_W, 26, 246, 247, 244);
-      }
-      p.strokeLine(p.MARGIN, y + 26, p.PAGE_W - p.MARGIN, y + 26, 0.5, 215, 218, 212);
-
-      const ty = y + 17;
-      const prodName = truncateToWidth(it.name || "Product", 215, 10, true);
-      const sku = truncateToWidth(it.sku || "-", 90, 9, false);
+      const name = truncateToWidth(it.name || "Product", 82, 6.6, false);
+      const sku = truncateToWidth(it.sku || "-", 36, 6.2, false);
       const qty = String(it.stock ?? 0);
       const singlePrice = fmtPdfMoney(it.store_price ?? it.price ?? 0, currency);
 
-      p.text(prodName, p.MARGIN + 10, ty, 10, true, [20, 22, 20]);
-      p.text(sku, p.MARGIN + 235, ty, 9, false, [75, 80, 75]);
-      p.textCenter(qty, p.MARGIN + 365, ty, 10, true, [20, 22, 20]);
-      p.textRight(singlePrice, p.PAGE_W - p.MARGIN - 10, ty, 10, true, [20, 22, 20]);
-      y += 26;
+      p.text(name, p.L, y, 6.6, false);
+      p.textRight(sku, p.R - 64, y, 6.2, false);
+      p.textRight(qty, p.R - 40, y, 6.6, true);
+      p.textRight(singlePrice, p.R, y, 6.4, true);
+      y += 10;
     });
 
-    p.strokeLine(p.MARGIN, p.PAGE_H - 52, p.PAGE_W - p.MARGIN, p.PAGE_H - 52, 0.5, 200, 204, 198);
-    p.text(`${shopName} - Inventory Stock-Up Record`, p.MARGIN, p.PAGE_H - 36, 9, false, [80, 85, 80]);
-    p.textRight(`Generated on ${new Date().toLocaleString()}`, p.PAGE_W - p.MARGIN, p.PAGE_H - 36, 8, false, [120, 125, 120]);
+    p.dashedLine(y - 2);
+    y += 9;
+    p.textCenter("76x80mm B&W THERMAL RECORD", y, 6.4, false);
 
     streams.push(p.toString());
-    const bytes = buildPdfBytes(streams, p.PAGE_W, p.PAGE_H);
+    const bytes = buildPdfBytes(streams, THERMAL_W, THERMAL_H);
     const safeName = invoiceNo.replace(/[^a-zA-Z0-9_-]/g, "_");
-    triggerDownload(bytes, `${safeName}.pdf`);
+    triggerDownload(bytes, `${safeName}_thermal_76x80.pdf`);
   }
 
   window.InvoicePdf = { downloadSaleInvoicePdf, downloadStockInvoicePdf };

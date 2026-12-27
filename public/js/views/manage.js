@@ -10,7 +10,6 @@
     const cmp = s.comparison || {};
     const rev = Number(td.total_revenue || 0);
     const cost = Number(td.total_cost || 0);
-    const barg = Number(td.bargain_discount || 0);
     const grossProfit = Number(td.total_profit || 0);
     const tAdd = Number(td.manage_add || 0);
     const tSub = Number(td.manage_sub || 0);
@@ -100,7 +99,7 @@
             <div class="calc-row">
               <div>
                 <strong>Total Sales Revenue</strong>
-                <div class="prod-sku">${num(td.total_qty)} units · ${num(td.distinct_products)} product types</div>
+                <div class="prod-sku">${num(td.total_qty)} units · ${num(td.distinct_products)} product types (all final sold prices)</div>
               </div>
               <div class="num" style="font-size:16px;font-weight:800">${money(rev)}</div>
               <div class="calc-row-btns">
@@ -120,18 +119,8 @@
             </div>
             <div class="calc-row">
               <div>
-                <strong>Bargain Discounts Given</strong>
-                <div class="prod-sku">${num(td.bargain_count)} negotiated line(s) (master prices safe)</div>
-              </div>
-              <div class="num" style="font-size:15px;font-weight:700;color:var(--warn)">−${money(barg)}</div>
-              <div class="calc-row-btns">
-                <button class="btn btn-sm" data-quick-jump="sales">INSPECT →</button>
-              </div>
-            </div>
-            <div class="calc-row">
-              <div>
                 <strong>Gross Profit (Revenue − Cost)</strong>
-                <div class="prod-sku">Profit Margin: ${td.margin_pct || 0}%</div>
+                <div class="prod-sku">Includes all sales · Profit Margin: ${td.margin_pct || 0}%</div>
               </div>
               <div class="num ${grossProfit >= 0 ? "gain-pos" : "gain-neg"}" style="font-size:16px;font-weight:800">${money(grossProfit, true)}</div>
               <div class="calc-row-btns">
@@ -309,10 +298,7 @@
           <span>Total Units Sold (${num(td.distinct_products)} types)</span><strong>${num(td.total_qty)}</strong>
         </div>
         <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--border)">
-          <span>Gross Sales Collected</span><strong>${money(td.total_revenue)}</strong>
-        </div>
-        <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--border)">
-          <span>Bargain Discounts Given</span><strong>−${money(td.bargain_discount)}</strong>
+          <span>Total Sales Collected</span><strong>${money(td.total_revenue)}</strong>
         </div>
         <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--border)">
           <span>Cost of Goods Sold</span><strong>−${money(td.total_cost)}</strong>

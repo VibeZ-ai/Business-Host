@@ -9,7 +9,8 @@
     manage:     { title: "MANAGE",     hint: "Today's calculated tally with manual + / − adjustments", view: () => window.ManageView },
     calculator: { title: "CALCULATOR", hint: "Smooth calculator with margin/discount helpers & tape", view: () => window.CalculatorView },
     ai:         { title: "AI CHAT",    hint: "Private AI business & newsletter chatbot + product commands", view: () => window.AiView },
-    themes:     { title: "THEMES",     hint: "Switch visual presets, accent, ticker & currency", view: () => window.ThemesView }
+    themes:     { title: "THEMES",     hint: "Switch visual presets, accent, ticker & currency", view: () => window.ThemesView },
+    app:        { title: "MOBILE APP", hint: "Download the mobile app", view: () => window.AppDownloadView }
   };
 
   function injectChromeIcons() {
@@ -616,6 +617,9 @@
   document.addEventListener("DOMContentLoaded", async () => {
     injectChromeIcons();
     bindGlobalEvents();
+    if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
     await reload(true);
   });
 })();

@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Business Ledger — Offline Workspace</title>
+  <title>Business Ledger</title>
+  <meta name="theme-color" content="#d7f232" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Ledger" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
   <link rel="stylesheet" href="css/themes.css" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
@@ -86,7 +93,7 @@
     <div class="workspace-body">
       <aside class="sidebar" id="sidebar">
         <div class="sidebar-header">
-          <span class="micro-label">NAVIGATION · 7 TABS</span>
+          <span class="micro-label">NAVIGATION · 8 TABS</span>
         </div>
         <nav class="tab-nav" id="tab-nav" aria-label="Main Tabs">
           <button class="tab-btn active" data-tab="homepage">
@@ -143,6 +150,14 @@
             <span class="tab-label-wrap">
               <span class="tab-title">Themes</span>
               <span class="tab-sub">Style &amp; prefs</span>
+            </span>
+          </button>
+          <button class="tab-btn" data-tab="app">
+            <span class="tab-node"></span>
+            <span class="tab-icon" data-icon="phone"></span>
+            <span class="tab-label-wrap">
+              <span class="tab-title">Mobile App</span>
+              <span class="tab-sub">Download app</span>
             </span>
           </button>
         </nav>
@@ -209,6 +224,7 @@
   <script src="js/views/calculator.js"></script>
   <script src="js/views/ai.js"></script>
   <script src="js/views/themes.js"></script>
+  <script src="js/views/appdownload.js"></script>
   <script src="js/app.js"></script>
 
   <!-- Multi-Tenant Sign-In Gate (shown when logged out so private databases stay strictly isolated) -->

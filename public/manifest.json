@@ -1,0 +1,19 @@
+{
+  "name": "Business Ledger",
+  "short_name": "Ledger",
+  "description": "Offline-ready retail business ledger, inventory, sales, thermal invoices & AI chat by Sayan Jana.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#181a14",
+  "theme_color": "#d7f232",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

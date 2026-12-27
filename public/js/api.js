@@ -296,20 +296,38 @@
     }
 
     const momSeries = [];
-    for (let d = 1; d <= 31; d++) {
+    const activeDayNum = Number(date.slice(8, 10)) || 1;
+    let tmCumProf = 0;
+    let lmCumProf = 0;
+    let lmMtdProf = 0;
+    let lmMtdRev = 0;
+    const maxDaysInMonth = new Date(cy, cm, 0).getDate();
+    for (let d = 1; d <= maxDaysInMonth; d++) {
       const dd = String(d).padStart(2, "0");
       const tm = dayBuckets.get(`${curMonth}-${dd}`);
       const lm = dayBuckets.get(`${prevMonth}-${dd}`);
-      if (tm || lm || d <= Number(date.slice(8, 10))) {
-        momSeries.push({
-          day: d,
-          this_profit: tm ? +tm.profit.toFixed(2) : 0,
-          this_revenue: tm ? +tm.revenue.toFixed(2) : 0,
-          last_profit: lm ? +lm.profit.toFixed(2) : 0,
-          last_revenue: lm ? +lm.revenue.toFixed(2) : 0
-        });
-      }
+      const hasTm = d <= activeDayNum || !!tm;
+      const tmProfit = tm ? +tm.profit.toFixed(2) : 0;
+      const tmRev = tm ? +tm.revenue.toFixed(2) : 0;
+      const lmProfit = lm ? +lm.profit.toFixed(2) : 0;
+      const lmRev = lm ? +lm.revenue.toFixed(2) : 0;
+      if (hasTm) tmCumProf += tmProfit;
+      lmCumProf += lmProfit;
+      if (d <= activeDayNum) { lmMtdProf += lmProfit; lmMtdRev += lmRev; }
+      momSeries.push({
+        day: d,
+        has_tm: hasTm,
+        tm_profit: tmProfit,
+        tm_rev: tmRev,
+        tm_cum_profit: +tmCumProf.toFixed(2),
+        lm_profit: lmProfit,
+        lm_rev: lmRev,
+        lm_cum_profit: +lmCumProf.toFixed(2)
+      });
     }
+
+    const profitDeltaMtd = +(thisMonth.total_profit - lmMtdProf).toFixed(2);
+    const profitPctMtd = lmMtdProf ? +((thisMonth.total_profit - lmMtdProf) / Math.abs(lmMtdProf) * 100).toFixed(1) : (thisMonth.total_profit > 0 ? 100 : 0);
 
     return {
       ok: true,
@@ -342,10 +360,10 @@
           profit_pct_full: lastMonth.total_profit ? +((thisMonth.total_profit - lastMonth.total_profit) / Math.abs(lastMonth.total_profit) * 100).toFixed(1) : 0,
           revenue_delta_full: +(thisMonth.total_revenue - lastMonth.total_revenue).toFixed(2),
           revenue_pct_full: lastMonth.total_revenue ? +((thisMonth.total_revenue - lastMonth.total_revenue) / Math.abs(lastMonth.total_revenue) * 100).toFixed(1) : 0,
-          profit_delta_mtd: +(thisMonth.total_profit - lastMonth.total_profit).toFixed(2),
-          profit_pct_mtd: 0,
-          last_month_mtd_profit: lastMonth.total_profit,
-          last_month_mtd_revenue: lastMonth.total_revenue
+          profit_delta_mtd: profitDeltaMtd,
+          profit_pct_mtd: profitPctMtd,
+          last_month_mtd_profit: +lmMtdProf.toFixed(2),
+          last_month_mtd_revenue: +lmMtdRev.toFixed(2)
         },
         mom_series: momSeries,
         top_today: Array.from(topMap.values()),
