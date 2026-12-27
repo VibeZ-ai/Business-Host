@@ -31,3 +31,5 @@
 *.out
 *.app
 
+# Ignore the entire data folder
+data/

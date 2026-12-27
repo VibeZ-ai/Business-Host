@@ -33,7 +33,7 @@
     let svgInner = "";
     let legend = "";
 
-    if (mode === "cum-profit") {
+    if (mode === "monthly-profit") {
       series.forEach(pt => {
         if (pt.has_tm) maxVal = Math.max(maxVal, pt.tm_cum_profit);
         maxVal = Math.max(maxVal, pt.lm_cum_profit);
@@ -69,8 +69,8 @@
       });
 
       legend = `
-        <span class="legend-item" style="color:${ink}"><span class="legend-swatch" style="background:${accent}"></span>${esc(comparison.this_month_label)} Cum. Profit</span>
-        <span class="legend-item" style="color:${muted}"><span class="legend-swatch" style="background:${lastCol}"></span>${esc(comparison.last_month_label)} Cum. Profit (dashed)</span>`;
+        <span class="legend-item" style="color:${ink}"><span class="legend-swatch" style="background:${accent}"></span>${esc(comparison.this_month_label)} Profit</span>
+        <span class="legend-item" style="color:${muted}"><span class="legend-swatch" style="background:${lastCol}"></span>${esc(comparison.last_month_label)} Profit (dashed)</span>`;
     } else if (mode === "daily-profit") {
       series.forEach(pt => {
         maxVal = Math.max(maxVal, pt.tm_profit, pt.lm_profit);

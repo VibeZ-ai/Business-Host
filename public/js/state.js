@@ -41,7 +41,7 @@
     summary: null,
     undo_state: { canUndo: false, undoLabel: "", canRedo: false, redoLabel: "" },
     ui: {
-      momMode: "cum-profit",     // "cum-profit" | "daily-profit" | "rev-vs-profit"
+      momMode: "monthly-profit",     // "monthly-profit" | "daily-profit" | "rev-vs-profit"
       todayChartMode: "bar",     // "bar" | "donut"
       productViewMode: "table",  // "table" | "grid"
       salesFilter: "all",        // "all" | "regular" | "bargain" | "loss"

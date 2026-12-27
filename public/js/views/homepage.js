@@ -39,7 +39,6 @@
       <section class="card card-paper">
         <div class="card-head">
           <div class="card-title-group">
-            <span class="micro-label">TOP QUEUE · DISPLAYED IN MOVING BAR</span>
             <span class="card-title">News &amp; Reminders</span>
           </div>
           <span class="badge badge-muted">${activeNews.length} IN QUEUE</span>
@@ -62,7 +61,7 @@
               <span class="card-title">${esc(cmp.this_month_label || "This Month")} vs ${esc(cmp.last_month_label || "Last Month")}</span>
             </div>
             <div class="seg-group">
-              <button class="seg-btn ${state.ui.momMode === "cum-profit" ? "active" : ""}" data-mom="cum-profit">CUM.</button>
+              <button class="seg-btn ${state.ui.momMode === "monthly-profit" ? "active" : ""}" data-mom="monthly-profit">MON</button>
               <button class="seg-btn ${state.ui.momMode === "daily-profit" ? "active" : ""}" data-mom="daily-profit">DAILY</button>
               <button class="seg-btn ${state.ui.momMode === "rev-vs-profit" ? "active" : ""}" data-mom="rev-vs-profit">P/S</button>
             </div>
