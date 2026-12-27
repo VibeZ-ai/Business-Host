@@ -117,7 +117,7 @@
     // Date input
     document.getElementById("active-date-input").value = state.date;
     const scheme = window.Api.getMode() === "sqlite" ? "offline" : "local";
-    document.getElementById("window-url-label").textContent = `${scheme}://business-ledger/${state.activeTab}?date=${state.date}`;
+    document.getElementById("window-url-label").textContent = `${scheme}://business-host/${state.activeTab}?date=${state.date}`;
 
     updateTicker();
     applyThemeSettings();
@@ -614,7 +614,21 @@
 
   window.App = { reload, switchTab, setDate, doUndo, doRedo, applyThemeSettings };
 
+  // Capture PWA install prompt immediately on load so 1-tap download is always ready
+  window.__bhInstallPrompt = null;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    window.__bhInstallPrompt = e;
+  });
+
+  // Tag ONLY installed standalone mobile app launches (never affects the regular website)
+  function markStandaloneMode() {
+    const isStandalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+    document.documentElement.classList.toggle("is-standalone-app", !!isStandalone);
+  }
+
   document.addEventListener("DOMContentLoaded", async () => {
+    markStandaloneMode();
     injectChromeIcons();
     bindGlobalEvents();
     if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {

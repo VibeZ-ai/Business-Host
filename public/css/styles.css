@@ -2262,6 +2262,75 @@ button:disabled {
   .calc-key { height: 48px; font-size: 16px; }
 }
 
+/* ---------- INSTALLED MOBILE APP ONLY (display-mode: standalone) ---------- */
+@media (display-mode: standalone) {
+  .window-bar { display: none !important; }
+  .app-shell {
+    height: 100dvh;
+    width: 100vw;
+    border: 0 !important;
+    padding-top: env(safe-area-inset-top);
+  }
+  .top-bar {
+    padding: 4px 4px;
+    gap: 4px;
+  }
+  .top-btn, .file-btn {
+    height: 32px;
+    padding: 0 9px;
+  }
+  .view-canvas {
+    padding: 4px !important;
+  }
+  .view-root {
+    gap: 6px !important;
+  }
+  .card-head {
+    padding: 7px 9px !important;
+  }
+  .card-body {
+    padding: 8px !important;
+  }
+  .kpi-grid {
+    gap: 5px !important;
+  }
+  .kpi-card {
+    padding: 8px 9px !important;
+  }
+  .sidebar {
+    padding: 3px 4px calc(3px + env(safe-area-inset-bottom)) !important;
+  }
+  .tab-nav {
+    gap: 2px !important;
+  }
+  .tab-btn {
+    padding: 7px 8px !important;
+    min-width: 56px !important;
+  }
+  .step-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+  }
+  .step-val {
+    height: 30px;
+    width: 42px;
+  }
+  .btn, .input, .select {
+    min-height: 34px;
+  }
+  .ai-chat-card {
+    height: calc(100dvh - 148px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+  }
+}
+
+html.is-standalone-app .window-bar { display: none !important; }
+html.is-standalone-app .view-canvas { padding: 4px !important; }
+html.is-standalone-app .view-root { gap: 6px !important; }
+html.is-standalone-app .card-head { padding: 7px 9px !important; }
+html.is-standalone-app .card-body { padding: 8px !important; }
+html.is-standalone-app .sidebar { padding: 3px 4px calc(3px + env(safe-area-inset-bottom)) !important; }
+
 /* ---------- PRINT (76mm x 80mm B&W Thermal Receipt) ---------- */
 @page {
   size: 76mm 80mm;

@@ -1,12 +1,36 @@
-/* Tab: Mobile App — Minimal tab with "Made by Sayan Jana" and download button ONLY */
+/* Tab: Mobile App — Minimal tab with "Made by Sayan Jana" and direct download button */
 (function () {
   const { toast } = window.Store;
-  let deferredPrompt = null;
 
-  window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault();
-    deferredPrompt = e;
-  });
+  function downloadWebAppLauncher() {
+    const targetUrl = new URL("./", window.location.href).href;
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Business Host" />
+  <meta name="theme-color" content="#d7f232" />
+  <title>Business Host</title>
+  <meta http-equiv="refresh" content="0; url=${targetUrl}" />
+  <script>window.location.replace(${JSON.stringify(targetUrl)});</script>
+</head>
+<body style="background:#181a14;color:#d7f232;font-family:monospace;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
+  Opening <a href="${targetUrl}" style="color:#d7f232;margin-left:6px">Business Host</a>…
+</body>
+</html>`;
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "Business-Host.html";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   function render(root) {
     root.innerHTML = `
@@ -23,23 +47,24 @@
     `;
 
     root.querySelector("#btn-download-mobile-app").onclick = async () => {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        const choice = await deferredPrompt.userChoice.catch(() => null);
-        deferredPrompt = null;
+      const promptEvent = window.__bhInstallPrompt;
+      if (promptEvent) {
+        promptEvent.prompt();
+        const choice = await promptEvent.userChoice.catch(() => null);
+        window.__bhInstallPrompt = null;
         if (choice && choice.outcome === "accepted") {
-          toast("Mobile app installed!", "good");
+          toast("Business Host installed!", "good");
         }
         return;
       }
-      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-      if (isIos) {
-        toast("On iPhone/iPad: tap Share → Add to Home Screen", "good");
-      } else if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) {
-        toast("App is already installed on this device!", "good");
-      } else {
-        toast("Open browser menu (⋮) → Install App / Add to Home Screen", "good");
+      if ((window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true) {
+        toast("Business Host is already installed!", "good");
+        return;
       }
+      // Fallback: trigger a direct download immediately so the button always downloads on tap
+      downloadWebAppLauncher();
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      toast(isIos ? "Downloaded! Or tap Share → Add to Home Screen." : "Downloaded Business-Host.html — or tap ⋮ → Install App.", "good");
     };
   }
 

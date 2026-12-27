@@ -1008,7 +1008,7 @@
         const rows = db.products.map(p => headers.map(h => JSON.stringify(p[h] ?? "")).join(","));
         return { filename: "products-export.csv", mime: "text/csv;charset=utf-8", content: [headers.join(","), ...rows].join("\n") };
       }
-      return { filename: "business-ledger-backup.json", mime: "application/json;charset=utf-8", content: JSON.stringify(db, null, 2) };
+      return { filename: "business-host-backup.json", mime: "application/json;charset=utf-8", content: JSON.stringify(db, null, 2) };
     },
 
     async backupDb() {

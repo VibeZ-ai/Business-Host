@@ -1,7 +1,7 @@
 {
-  "name": "Business Ledger",
-  "short_name": "Ledger",
-  "description": "Offline-ready retail business ledger, inventory, sales, thermal invoices & AI chat by Sayan Jana.",
+  "name": "Business Host",
+  "short_name": "Business Host",
+  "description": "Business Host — offline-ready retail business management, sales, inventory, thermal invoices & AI chat by Sayan Jana.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

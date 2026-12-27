@@ -1,4 +1,4 @@
-const CACHE_NAME = "business-ledger-pwa-v1";
+const CACHE_NAME = "business-host-pwa-v2";
 const ASSETS = [
   "./",
   "./index.html",
