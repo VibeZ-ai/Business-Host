@@ -75,9 +75,7 @@ CREATE TABLE IF NOT EXISTS manage_adjustments (
   adj_date TEXT NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('add', 'sub')),
   label TEXT NOT NULL,
-  category TEXT NOT NULL DEFAULT 'General',
   amount REAL NOT NULL DEFAULT 0,
-  note TEXT NOT NULL DEFAULT '',
   is_deleted INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

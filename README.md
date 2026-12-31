@@ -25,7 +25,7 @@ This repository includes a ready-to-use GitHub Actions workflow at **[.github/wo
 
 ## Included Tabs
 
-1. **Homepage** — Sticky News / Reminders / Custom Chat board (synced to the **bold italic right-moving ticker** at the top), today's KPI summary cards, obsidian profit tally, **This Month vs Last Month profit-over-sales graph**, **today's product quantity bar/donut chart**, low-stock reorder queue, and bargain watch.
+1. **Homepage** — Sticky News / Reminders / Custom Chat board (synced to the **bold italic right-moving ticker** at the top), today's KPI summary cards, obsidian profit tally, **This Month vs Last Month profit-over-sales graph**, **today's product quantity bar**, low-stock reorder queue, and bargain watch.
 2. **Sales** — Linked to **Product** tab with thumbnails, cost/sold prices, **`−` / Qty / `+`** steppers, **Total Cost vs Total Gain** chart, Delete (auto-restores stock), Edit, and a compact **`+ Add Sale`** dropdown popup supporting **bargained/custom sale prices** without altering the product's real master price.
 3. **Product** — Fully **inline-editable** inventory table (plus Grid view toggle) with clickable photo upload (compressed automatically), Cost Price, Market Price (MRP), My Store Price, **`−` / Stock / `+`** steppers, Details, Delete, and a compact **`+ Add Product`** dropdown popup.
 4. **Manage** — Shows today's calculated Revenue, Cost, Bargains, and Gross Profit with non-destructive **`+` / `−` manual adjustments** (income/expenses/rounding), audit log, and printable **Daily Settlement Slip**.

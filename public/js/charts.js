@@ -149,10 +149,10 @@
     container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${svgInner}</svg><div class="chart-legend">${legend}</div>`;
   }
 
-  function renderTodayProductsChart(container, items, mode) {
+  function renderTodayProductsChart(container, items) {
     if (!container) return;
     if (!items || !items.length) {
-      container.innerHTML = `<div class="empty-state" style="padding:32px 12px">No products sold on this date yet.<br>Use <strong>Sales → + Add Sale</strong> to record one.</div>`;
+      container.innerHTML = `<div class="empty-state" style="padding:32px 12px"><strong>Sales → + Add Sale</strong></div>`;
       return;
     }
 
@@ -163,40 +163,6 @@
 
     const top = items.slice(0, 8);
     const totalQty = items.reduce((s, x) => s + Number(x.qty || 0), 0);
-
-    if (mode === "donut") {
-      const cx = 110, cy = 110, r = 74, sw = 28;
-      const circ = 2 * Math.PI * r;
-      let offset = 0;
-      let rings = "";
-      let legend = "";
-      top.forEach((it, idx) => {
-        const q = Number(it.qty || 0);
-        const frac = totalQty > 0 ? q / totalQty : 0;
-        const len = frac * circ;
-        const col = idx === 0 ? accent : PALETTE[idx % PALETTE.length];
-        rings += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${col}" stroke-width="${sw}"
-          stroke-dasharray="${len.toFixed(2)} ${(circ - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}"
-          transform="rotate(-90 ${cx} ${cy})"><title>${esc(it.name)}: ${q} ${esc(it.unit)} (${Math.round(frac * 100)}%)</title></circle>`;
-        offset += len;
-        legend += `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:monospace;font-size:11px;padding:3px 0;border-bottom:1px dashed var(--border-soft)">
-          <span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="legend-swatch" style="background:${col};flex-shrink:0"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.name)}</span></span>
-          <strong>${q} <span style="opacity:.65">(${Math.round(frac * 100)}%)</span></strong>
-        </div>`;
-      });
-
-      container.innerHTML = `
-        <div style="display:grid;grid-template-columns:220px 1fr;gap:12px;align-items:center">
-          <svg viewBox="0 0 220 220" style="max-width:210px;margin:0 auto">
-            <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(0,0,0,0.08)" stroke-width="${sw}"/>
-            ${rings}
-            <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-family="monospace" font-size="26" font-weight="800" fill="${ink}">${totalQty}</text>
-            <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-family="monospace" font-size="10" fill="${muted}">UNITS SOLD</text>
-          </svg>
-          <div style="display:flex;flex-direction:column;gap:2px">${legend}</div>
-        </div>`;
-      return;
-    }
 
     // Horizontal bar chart
     const maxQ = Math.max(1, ...top.map(x => Number(x.qty || 0)));

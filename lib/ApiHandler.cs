@@ -39,7 +39,7 @@ namespace BusinessLedger {
     private static readonly Dictionary<string, string[]> TableCols = new Dictionary<string, string[]> {
       { "products", new[] { "id", "sku", "name", "category", "unit", "cost_price", "market_price", "store_price", "stock", "min_stock", "description", "image_id", "is_deleted", "created_at", "updated_at" } },
       { "sales", new[] { "id", "sale_date", "product_id", "quantity", "cost_price_snapshot", "regular_price_snapshot", "unit_sale_price", "is_bargain", "note", "is_deleted", "created_at", "updated_at" } },
-      { "manage_adjustments", new[] { "id", "adj_date", "kind", "label", "category", "amount", "note", "is_deleted", "created_at" } },
+      { "manage_adjustments", new[] { "id", "adj_date", "kind", "label", "amount", "is_deleted", "created_at" } },
       { "news_messages", new[] { "id", "user_id", "tag", "message", "is_pinned", "is_done", "is_deleted", "created_at" } }
     };
 
@@ -291,8 +291,8 @@ namespace BusinessLedger {
         _db.Insert("INSERT INTO sales (sale_date, product_id, quantity, cost_price_snapshot, regular_price_snapshot, unit_sale_price, is_bargain, note) VALUES (?, ?, 9, ?, ?, ?, 0, '')", todayStr, pids[3], costs[3], stores[3], stores[3]);
         _db.Insert("INSERT INTO sales (sale_date, product_id, quantity, cost_price_snapshot, regular_price_snapshot, unit_sale_price, is_bargain, note) VALUES (?, ?, 3, ?, ?, ?, 0, '')", todayStr, pids[7], costs[7], stores[7], stores[7]);
 
-        _db.Insert("INSERT INTO manage_adjustments (adj_date, kind, label, category, amount, note) VALUES (?, 'add', 'Delivery fee', 'Extra Income', 120, 'Home delivery')", todayStr);
-        _db.Insert("INSERT INTO manage_adjustments (adj_date, kind, label, category, amount, note) VALUES (?, 'sub', 'Local transport', 'Expense', 85, 'Morning restock')", todayStr);
+        _db.Insert("INSERT INTO manage_adjustments (adj_date, kind, label, amount) VALUES (?, 'add', 'Delivery fee', 120)", todayStr);
+        _db.Insert("INSERT INTO manage_adjustments (adj_date, kind, label, amount) VALUES (?, 'sub', 'Local transport', 85)", todayStr);
 
         _db.Insert("INSERT INTO news_messages (user_id, tag, message, is_pinned, is_done) VALUES (NULL, 'QUEUE', 'Reorder Roast Coffee Jar (4 left) and Detergent Powder (3 left) before weekend rush', 1, 0)");
         _db.Insert("INSERT INTO news_messages (user_id, tag, message, is_pinned, is_done) VALUES (NULL, 'REMINDER', 'Monthly supplier settlement due Friday at 17:00', 1, 0)");
@@ -1098,13 +1098,10 @@ namespace BusinessLedger {
       string kind = AsStr(GetVal(req, "kind")).Trim().ToLowerInvariant() == "sub" ? "sub" : "add";
       string label = AsStr(GetVal(req, "label")).Trim();
       if (label.Length == 0) label = kind == "add" ? "Manual Addition" : "Manual Deduction";
-      string category = AsStr(GetVal(req, "category")).Trim();
-      if (category.Length == 0) category = kind == "add" ? "Adjustment +" : "Expense -";
       double amount = Math.Max(0, ToDouble(GetVal(req, "amount"), 0));
       if (amount <= 0) return ErrJson(400, "Amount must be greater than 0.");
-      string note = AsStr(GetVal(req, "note")).Trim();
 
-      long id = _db.Insert("INSERT INTO manage_adjustments (adj_date, kind, label, category, amount, note) VALUES (?, ?, ?, ?, ?, ?)", adjDate, kind, label, category, amount, note);
+      long id = _db.Insert("INSERT INTO manage_adjustments (adj_date, kind, label, amount) VALUES (?, ?, ?, ?)", adjDate, kind, label, amount);
       RecordUndo((kind == "add" ? "Add +" : "Deduct -") + amount + " (" + label + ")", new List<Dictionary<string, object>> { MakeOp("manage_adjustments", null, _db.QueryOne("SELECT * FROM manage_adjustments WHERE id = ?", id)) });
       return OkJson(new Dictionary<string, object> { { "ok", true }, { "adjustments", GetAdjustmentsForDate(adjDate) }, { "summary", BuildSummary(adjDate, 60) }, { "undo_state", GetUndoState() } });
     }
@@ -1114,10 +1111,8 @@ namespace BusinessLedger {
       if (before == null) return ErrJson(404, "Adjustment not found.");
       string kind = req.ContainsKey("kind") ? (AsStr(req["kind"]).ToLowerInvariant() == "sub" ? "sub" : "add") : AsStr(before["kind"]);
       string label = req.ContainsKey("label") ? AsStr(req["label"]).Trim() : AsStr(before["label"]);
-      string category = req.ContainsKey("category") ? AsStr(req["category"]).Trim() : AsStr(before["category"]);
       double amount = req.ContainsKey("amount") ? Math.Max(0, ToDouble(req["amount"], 0)) : ToDouble(before["amount"], 0);
-      string note = req.ContainsKey("note") ? AsStr(req["note"]).Trim() : AsStr(before["note"]);
-      _db.Execute("UPDATE manage_adjustments SET kind=?, label=?, category=?, amount=?, note=? WHERE id=?", kind, label, category, amount, note, id);
+      _db.Execute("UPDATE manage_adjustments SET kind=?, label=?, amount=? WHERE id=?", kind, label, amount, id);
       RecordUndo("Edit Adjustment \"" + label + "\"", new List<Dictionary<string, object>> { MakeOp("manage_adjustments", before, _db.QueryOne("SELECT * FROM manage_adjustments WHERE id = ?", id)) });
       string d = AsStr(before["adj_date"]);
       return OkJson(new Dictionary<string, object> { { "ok", true }, { "adjustments", GetAdjustmentsForDate(d) }, { "summary", BuildSummary(d, 60) }, { "undo_state", GetUndoState() } });

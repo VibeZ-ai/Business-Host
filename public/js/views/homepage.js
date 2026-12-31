@@ -25,7 +25,6 @@
       const isTop = topItem && n.id === topItem.id;
       return `
         <div class="news-item ${n.is_done ? "done" : ""}" data-nid="${n.id}" style="${isTop ? "border-left:3px solid var(--accent);background:var(--accent-soft);" : ""}">
-          <span class="badge ${isTop ? "badge-accent" : "badge-muted"}">${isTop ? "TOP" : esc(n.tag || "NOTE")}</span>
           <span class="news-item-msg">${esc(n.message)}</span>
           <span class="news-item-actions">
             <button class="btn-icon" data-nact="done" title="${n.is_done ? "Restore" : "Done"}">${Icons.get("check")}</button>
@@ -41,7 +40,6 @@
           <div class="card-title-group">
             <span class="card-title">News &amp; Reminders</span>
           </div>
-          <span class="badge badge-muted">${activeNews.length} IN QUEUE</span>
         </div>
         <div class="card-body" style="display:flex;flex-direction:column;gap:8px">
           <form id="home-news-form" class="news-form-row" style="grid-template-columns:1fr auto">
@@ -57,7 +55,6 @@
         <div class="card card-dark">
           <div class="card-head">
             <div class="card-title-group">
-              <span class="micro-label" style="color:var(--ink-muted-dark)">PROFIT OVER SALES</span>
               <span class="card-title">${esc(cmp.this_month_label || "This Month")} vs ${esc(cmp.last_month_label || "Last Month")}</span>
             </div>
             <div class="seg-group">
@@ -71,17 +68,14 @@
               <div class="tally-box">
                 <span class="micro-label">THIS MONTH</span>
                 <div class="tally-box-val">${money(tm.total_profit)}</div>
-                <div class="tally-box-sub">Sales ${money(tm.total_revenue)}</div>
               </div>
               <div class="tally-box">
                 <span class="micro-label">LAST MONTH</span>
                 <div class="tally-box-val">${money(lm.total_profit)}</div>
-                <div class="tally-box-sub">Sales ${money(lm.total_revenue)}</div>
               </div>
               <div class="tally-box">
                 <span class="micro-label">VS LAST MONTH</span>
                 <div class="tally-box-val ${deltaUp ? "tally-up" : "tally-down"}">${deltaUp ? "▲" : "▼"} ${pctMtd > 0 ? "+" : ""}${pctMtd}%</div>
-                <div class="tally-box-sub">${money(deltaMtd, true)}</div>
               </div>
             </div>
             <div class="chart-host" id="home-mom-chart"></div>
@@ -91,12 +85,7 @@
         <div class="card card-paper">
           <div class="card-head">
             <div class="card-title-group">
-              <span class="micro-label">${esc(dayLabel)} · QUANTITY SOLD</span>
               <span class="card-title">Products Chart</span>
-            </div>
-            <div class="seg-group">
-              <button class="seg-btn ${state.ui.todayChartMode === "bar" ? "active" : ""}" data-tchart="bar">BAR</button>
-              <button class="seg-btn ${state.ui.todayChartMode === "donut" ? "active" : ""}" data-tchart="donut">DONUT</button>
             </div>
           </div>
           <div class="card-body">
@@ -107,7 +96,7 @@
     `;
 
     window.Charts.renderMomChart(root.querySelector("#home-mom-chart"), s.mom_series || [], cmp, state.ui.momMode);
-    window.Charts.renderTodayProductsChart(root.querySelector("#home-today-chart"), topToday, state.ui.todayChartMode);
+    window.Charts.renderTodayProductsChart(root.querySelector("#home-today-chart"), topToday);
 
     root.querySelector("#home-news-form").onsubmit = async (e) => {
       e.preventDefault();
@@ -140,14 +129,6 @@
         state.ui.momMode = btn.dataset.mom;
         root.querySelectorAll("[data-mom]").forEach(b => b.classList.toggle("active", b === btn));
         window.Charts.renderMomChart(root.querySelector("#home-mom-chart"), s.mom_series || [], cmp, state.ui.momMode);
-      };
-    });
-
-    root.querySelectorAll("[data-tchart]").forEach(btn => {
-      btn.onclick = () => {
-        state.ui.todayChartMode = btn.dataset.tchart;
-        root.querySelectorAll("[data-tchart]").forEach(b => b.classList.toggle("active", b === btn));
-        window.Charts.renderTodayProductsChart(root.querySelector("#home-today-chart"), topToday, state.ui.todayChartMode);
       };
     });
   }
